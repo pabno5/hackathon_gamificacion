@@ -1,4 +1,4 @@
-const { query, transaction, admin } = require('../config/dataconnect');
+const { query, transaction } = require('../config/dataconnect');
 
 // Crear una persona
 const createPersona = async (req, res) => {

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getToken } from './user.service.js';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
@@ -8,10 +9,10 @@ const api = axios.create({
   withCredentials: true, // Para enviar cookies
 });
 
-// Interceptor para agregar token en cada request
+// Interceptor para agregar token en cada request (se renueva si está por expirar)
 api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('authToken');
+  async (config) => {
+    const token = await getToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }

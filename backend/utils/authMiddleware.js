@@ -1,17 +1,17 @@
-const { admin } = require('../config/firebase');
+const { createRemoteJWKSet, jwtVerify } = require('jose');
+const { ISSUER, OIDC, CLIENT_ID } = require('../config/keycloak');
 
-// Middleware para verificar si el usuario está autenticado con Firebase
+// Llaves públicas del realm (jose las cachea y las refresca solo)
+const JWKS = createRemoteJWKSet(new URL(`${OIDC}/certs`));
+
+// Middleware para verificar si el usuario está autenticado con Keycloak
 const verifyToken = async (req, res, next) => {
   try {
     // Obtener el token de las cookies o del header Authorization
     let idToken = req.cookies.authToken;
-    
-    if (!idToken && req.headers.authorization) {
-      // También permitir el token en el header Authorization
-      const authHeader = req.headers.authorization;
-      if (authHeader.startsWith('Bearer ')) {
-        idToken = authHeader.substring(7);
-      }
+
+    if (!idToken && req.headers.authorization?.startsWith('Bearer ')) {
+      idToken = req.headers.authorization.substring(7);
     }
 
     if (!idToken) {
@@ -21,25 +21,30 @@ const verifyToken = async (req, res, next) => {
       });
     }
 
-    // Verificar el token de Firebase
-    const decodedToken = await admin.auth().verifyIdToken(idToken);
-    
-    // Agregar solo el UID del usuario al request
+    // Verificar firma, expiración y emisor del token de Keycloak
+    const { payload } = await jwtVerify(idToken, JWKS, { issuer: ISSUER });
+
+    // El token debe haber sido emitido para nuestro client
+    if (payload.azp !== CLIENT_ID) {
+      throw new Error('Token emitido para otro client');
+    }
+
     req.user = {
-      uid: decodedToken.uid
+      uid: payload.sub,
+      roles: payload.realm_access?.roles || []
     };
 
     next();
   } catch (error) {
-    console.error('Error en verificación de token:', error);
-    
-    if (error.code === 'auth/id-token-expired') {
+    console.error('Error en verificación de token:', error.message);
+
+    if (error.code === 'ERR_JWT_EXPIRED') {
       return res.status(401).json({
         success: false,
         message: 'Token expirado. Por favor, inicia sesión nuevamente.'
       });
     }
-    
+
     return res.status(401).json({
       success: false,
       message: 'Token inválido.',
@@ -48,69 +53,19 @@ const verifyToken = async (req, res, next) => {
   }
 };
 
-// Middleware para verificar si el usuario es administrador
-const verifyAdmin = async (req, res, next) => {
-  try {
-    // Obtener el rol del usuario desde Firestore usando el UID
-    const userDoc = await admin.firestore().collection('usuarios').doc(req.user.uid).get();
-    
-    if (!userDoc.exists) {
-      return res.status(404).json({
-        success: false,
-        message: 'Usuario no encontrado.'
-      });
-    }
-    
-    const userData = userDoc.data();
-    
-    if (userData.rol !== 'administrador') {
-      return res.status(403).json({
-        success: false,
-        message: 'Acceso denegado. Se requiere rol de administrador.'
-      });
-    }
-    
-    next();
-  } catch (error) {
-    console.error('Error en verificación de administrador:', error);
-    return res.status(500).json({
+// Middleware de rol: los roles vienen del token (realm roles de Keycloak)
+const requireRole = (...roles) => (req, res, next) => {
+  if (!req.user.roles.some((rol) => roles.includes(rol))) {
+    return res.status(403).json({
       success: false,
-      message: 'Error interno del servidor.'
+      message: `Acceso denegado. Se requiere rol: ${roles.join(' o ')}.`
     });
   }
+  next();
 };
 
-// Middleware para verificar si el usuario es administrador o empleado
-const verifyAdminOrEmployee = async (req, res, next) => {
-  try {
-    // Obtener el rol del usuario desde Firestore usando el UID
-    const userDoc = await admin.firestore().collection('usuarios').doc(req.user.uid).get();
-    
-    if (!userDoc.exists) {
-      return res.status(404).json({
-        success: false,
-        message: 'Usuario no encontrado.'
-      });
-    }
-    
-    const userData = userDoc.data();
-    
-    if (userData.rol !== 'administrador' && userData.rol !== 'empleado') {
-      return res.status(403).json({
-        success: false,
-        message: 'Acceso denegado. Se requiere rol de administrador o empleado.'
-      });
-    }
-    
-    next();
-  } catch (error) {
-    console.error('Error en verificación de rol:', error);
-    return res.status(500).json({
-      success: false,
-      message: 'Error interno del servidor.'
-    });
-  }
-};
+const verifyAdmin = requireRole('administrador');
+const verifyAdminOrEmployee = requireRole('administrador', 'empleado');
 
 module.exports = {
   verifyToken,

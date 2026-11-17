@@ -7,7 +7,6 @@ const path = require('path');
 
 // Importar rutas
 const authRoutes = require('./routes/authRoutes');
-const adminRoutes = require('./routes/adminRoutes');
 const personasRoutes = require('./routes/personasRoutes');
 const medicosRoutes = require('./routes/medicosRoutes');
 const rolesRoutes = require('./routes/rolesRoutes');
@@ -36,20 +35,17 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // Rutas
 app.get('/', (req, res) => {
-  res.send('¡Servidor funcionando correctamente con Supabase + Firebase Auth!');
+  res.send('¡Servidor funcionando correctamente con Supabase + Keycloak!');
 });
 
 // Ruta de prueba para verificar la conexión
 app.get('/test-connection', async (req, res) => {
   try {
-    const { query, admin } = require('./config/dataconnect');
+    const { query } = require('./config/dataconnect');
 
     // Verificar conexión a PostgreSQL
     const result = await query('SELECT NOW() as now, version() as version');
     const dbTime = result.rows[0];
-
-    // Verificar que Firebase Admin esté inicializado
-    const firebaseApp = admin.app();
 
     res.json({
       success: true,
@@ -57,10 +53,6 @@ app.get('/test-connection', async (req, res) => {
         status: 'Conectado a Supabase PostgreSQL',
         serverTime: dbTime.now,
         version: dbTime.version
-      },
-      firebase: {
-        status: 'Firebase Auth inicializado',
-        projectId: firebaseApp.options.projectId
       },
       message: '¡Conexión establecida exitosamente!'
     });
@@ -78,9 +70,6 @@ app.get('/test-connection', async (req, res) => {
 
 // Rutas de autenticación
 app.use('/api/auth', authRoutes);
-
-// Rutas de administrador (requieren rol de administrador)
-app.use('/api/admin', adminRoutes);
 
 // Rutas de personas
 app.use('/api/personas', personasRoutes);

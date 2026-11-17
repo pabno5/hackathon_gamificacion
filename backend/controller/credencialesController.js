@@ -1,4 +1,4 @@
-const { query, transaction, admin } = require('../config/dataconnect');
+const { query, transaction } = require('../config/dataconnect');
 const bcrypt = require('bcryptjs');
 
 // Crear credenciales para una persona

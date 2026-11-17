@@ -1,26 +1,60 @@
-import { auth } from "../config/firebase.config.js";
-import { signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-auth.js";
-
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+
+const postJSON = (path, body) =>
+  fetch(`${API_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+
+const saveTokens = ({ access_token, refresh_token }) => {
+  localStorage.setItem('authToken', access_token);
+  localStorage.setItem('refreshToken', refresh_token);
+};
+
+const clearTokens = () => {
+  localStorage.removeItem('authToken');
+  localStorage.removeItem('refreshToken');
+};
+
+// Devuelve un access token válido, renovándolo con Keycloak si está por expirar
+// (equivalente a user.getIdToken() de Firebase)
+export async function getToken() {
+  const token = localStorage.getItem('authToken');
+  if (!token) return null;
+
+  const { exp } = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+  if (exp * 1000 - Date.now() > 30_000) return token;
+
+  const response = await postJSON('/auth/refresh', { refresh_token: localStorage.getItem('refreshToken') });
+  if (!response.ok) {
+    clearTokens();
+    return null;
+  }
+  const data = await response.json();
+  saveTokens(data);
+  return data.access_token;
+}
 
 export async function login(email, password) {
   try {
-    const credentials = await signInWithEmailAndPassword(auth, email, password);
-    // Para obtener el token del usuario autenticado por Firebase Authentication:
-    const token = await credentials.user.getIdToken();
-
-    // Guardar el token en localStorage para usar en las peticiones del API
-    localStorage.setItem('authToken', token);
+    const response = await postJSON('/auth/login', { email, password });
+    const data = await response.json();
+    if (!response.ok) {
+      console.log(data.message);
+      return;
+    }
+    saveTokens(data);
 
     // Llamada al endpoint del backend para obtener el perfil del usuario autenticado
-    const response = await fetch(`${API_URL}/auth/uid`, {
+    const profile = await fetch(`${API_URL}/auth/uid`, {
       method: "GET",
       headers: {
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${data.access_token}`,
         "Content-Type": "application/json"
       }
     });
-    const userProfile = await response.json();
+    const userProfile = await profile.json();
 
     console.log(userProfile);
 
@@ -30,37 +64,26 @@ export async function login(email, password) {
     if (userProfile.code === 404) {
       return 'notRegister';
     }
-
   } catch (error) {
     console.log(error);
-    let message;
-    if (error.code === "auth/user-not-found") {
-      message = "Correo no registrado";
-    } else if (error.code === "auth/invalid-credential") {
-      message = "Correo o contraseña incorrectos";
-    } else if (error.code === "auth/wrong-password") {
-      message = "Contraseña incorrecta";
-    } else if (error.code) {
-      message = "Error al inciar seción";
-    }
-    // Podrías lanzar el error o retornar el mensaje si lo necesitas
   }
 };
 
 export async function logout() {
-  await signOut(auth);
-  // Limpiar el token del localStorage al cerrar sesión
-  localStorage.removeItem('authToken');
+  const refresh_token = localStorage.getItem('refreshToken');
+  clearTokens();
+  if (refresh_token) {
+    await postJSON('/auth/logout', { refresh_token });
+  }
 }
 
-// Registrar persona en backend usando el token actual de Firebase
+// Registrar persona en backend usando el token actual de Keycloak
 export async function registerUser(persona) {
   try {
-    const user = auth.currentUser;
-    if (!user) {
+    const token = await getToken();
+    if (!token) {
       throw new Error('No hay usuario autenticado');
     }
-    const token = await user.getIdToken();
 
     const response = await fetch(`${API_URL}/auth/register`, {
       method: 'POST',

@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
-const { query, admin } = require('../config/dataconnect');
+const { query } = require('../config/dataconnect');
 const { verifyToken } = require('../utils/authMiddleware');
 const { uploadFile } = require('../config/supabase');
 const { 

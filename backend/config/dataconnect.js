@@ -1,5 +1,4 @@
 const { Pool } = require('pg');
-const { admin } = require('./firebase');
 require('dotenv').config();
 
 // Configuración de conexión a Supabase (PostgreSQL)
@@ -61,7 +60,6 @@ const transaction = async (callback) => {
 module.exports = {
   pool,
   query,
-  transaction,
-  admin
+  transaction
 };
 
