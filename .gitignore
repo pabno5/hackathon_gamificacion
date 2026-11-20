@@ -1,0 +1,5 @@
+#Claude
+.claude/
+.agents/
+obsidian/
+skills-lock.json
