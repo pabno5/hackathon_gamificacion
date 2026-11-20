@@ -3,3 +3,6 @@
 .agents/
 obsidian/
 skills-lock.json
+#Secretos
+backend/.env
+backend/credentials/
