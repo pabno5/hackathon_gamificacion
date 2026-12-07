@@ -136,8 +136,8 @@ POST   /api/personas         Crear persona
 GET    /api/personas         Listar personas
 GET    /api/personas/:id     Obtener persona por ID
 PUT    /api/personas/:id     Actualizar persona
-DELETE /api/personas/:id     Eliminar persona
-GET    /api/personas/documento/:numero  Buscar por documento
+DELETE /api/personas/:id     Eliminar persona (solo administrador)
+GET    /api/personas/documento/:tipo/:numero  Buscar paciente por documento (ver sección Pacientes)
 ```
 
 ### Médicos (Requieren Auth)
@@ -302,6 +302,57 @@ node test-google-calendar.js
 📖 **Guía detallada**: `SOLUCIONAR_ERROR_GOOGLE_CALENDAR.md`
 
 ---
+
+
+
+---
+
+## 🧑‍⚕️ Pacientes por documento y conexión con APIs externas
+
+La historia clínica **no** se guarda en esta app: la empresa la gestiona en su propio sistema.
+La app solo guarda una copia mínima del paciente (`personas`) para enlazar citas, documentos y gamificación.
+
+Toda búsqueda de paciente por documento pasa por `services/pacientesProvider.js`
+(`buscarPacientePorDocumento(tipo, numero)`), expuesta en:
+
+```
+GET /api/personas/documento/:tipo/:numero   (administrador o empleado)
+```
+
+Respuesta: `{ success, data, fuente: "local" | "externa", aviso? }`. Cada consulta queda en `audit_log` (`accion = 'SELECT'`).
+
+### Modo por defecto (sin API)
+
+```env
+PACIENTES_PROVIDER=local
+```
+
+### Conectar una API REST de pacientes
+
+```env
+PACIENTES_PROVIDER=http
+PACIENTES_API_URL=https://api.ejemplo.com/pacientes?tipo={tipo}&numero={numero}
+PACIENTES_API_AUTH=bearer            # bearer | apikey | none
+PACIENTES_API_TOKEN=xxxxx
+PACIENTES_API_KEY_HEADER=x-api-key   # solo con apikey
+PACIENTES_API_TIMEOUT_MS=5000
+# campo nuestro -> ruta en la respuesta externa (soporta puntos para objetos anidados)
+PACIENTES_API_MAP={"nombres":"data.firstName","apellidos":"data.lastName","fecha_nacimiento":"data.birthDate","telefono":"data.phone","correo":"data.email","direccion":"data.address"}
+```
+
+- Si la API responde 404 o sin nombres/apellidos, se busca en la copia local.
+- Si la API falla o se demora, se responde con datos locales y un `aviso`.
+- Si encuentra al paciente, se crea o actualiza la copia local (necesaria para `id_persona`).
+- Para una API que no sea REST/JSON (SOAP, HL7, FHIR con otro formato), agrega una función junto a `buscarHttp` en el mismo archivo.
+
+Check: `node test/pacientesProvider.check.js`
+
+### Migraciones pendientes
+
+Ejecutar en Supabase (SQL Editor), en orden:
+
+1. `config/migrations/2026-12-07_quitar_historias_clinicas.sql` (respaldo previo en `Documentos/respaldo_historias_clinicas_2026-12-07.csv`, fuera de git)
+2. `config/migrations/2026-12-07_documento_unico_por_tipo.sql` (requerido para `PACIENTES_PROVIDER=http` y para auditar consultas)
 
 ## 📚 Documentación Adicional
 
