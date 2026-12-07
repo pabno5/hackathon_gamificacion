@@ -1,5 +1,5 @@
 const { getPool, queryAs } = require('../../infrastructure/db');
-const { createUserAuthClient } = require('../../infrastructure/supabase');
+const keycloak = require('../../infrastructure/keycloak');
 const {
   UnauthorizedError, NotFoundError, ForbiddenError,
 } = require('../../shared/errors/AppError');
@@ -9,20 +9,18 @@ const pool = getPool();
 
 class AuthService {
   /**
-   * Login con email + password. Devuelve session de Supabase + perfil del empleado.
-   * El frontend igual puede hacer login directo contra Supabase JS SDK;
-   * este endpoint queda como conveniencia y para validar que el usuario sea empleado.
+   * Login con email + password contra Keycloak. Devuelve los tokens + perfil del empleado.
+   * Valida que el usuario esté vinculado a un empleado activo.
    */
   async login(email, password) {
-    // Cliente desechable: el login no debe contaminar el singleton de service_role.
-    const supabase = createUserAuthClient();
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const tokens = await keycloak.login(email, password);
     // Mensaje genérico: no distinguir "correo no existe" de "contraseña incorrecta".
-    if (error || !data?.user) throw new UnauthorizedError('Credenciales inválidas');
+    if (!tokens) throw new UnauthorizedError('Credenciales inválidas');
+    const { sub, email: correo } = await keycloak.verificarToken(tokens.access_token);
 
     let perfil;
     try {
-      perfil = await this.perfilPorAuthUid(data.user.id);
+      perfil = await this.perfilPorAuthUid(sub);
     } catch (e) {
       if (e instanceof NotFoundError) {
         throw new ForbiddenError('Usuario autenticado sin empleado vinculado');
@@ -32,7 +30,19 @@ class AuthService {
     // Un empleado desactivado no recibe sesión (requireAuth también lo bloquea).
     if (!perfil.activo) throw new ForbiddenError('Empleado desactivado');
 
-    return { session: data.session, user: data.user, perfil };
+    return { session: tokens, user: { id: sub, email: correo }, perfil };
+  }
+
+  /** Renueva el access token. */
+  async refrescar(refreshToken) {
+    const tokens = await keycloak.refrescar(refreshToken);
+    if (!tokens) throw new UnauthorizedError('Sesión expirada. Inicia sesión nuevamente.');
+    return tokens;
+  }
+
+  /** Cierra la sesión en Keycloak (invalida el refresh token). */
+  async logout(refreshToken) {
+    await keycloak.logout(refreshToken);
   }
 
   async perfilPorAuthUid(authUid) {
@@ -74,7 +84,7 @@ class AuthService {
    * El alta de empleados es EXCLUSIVA del administrador (ADM-01 / PRD P-03).
    *
    * Este endpoint NO crea empleados ni asigna roles: hacerlo permitiría a
-   * cualquier usuario de Supabase Auth auto-otorgarse rol recepcionista
+   * cualquier usuario de Keycloak auto-otorgarse rol recepcionista
    * (escalada de privilegios). Un empleado válido siempre es creado por el
    * admin con su persona vinculada, así que aquí solo devolvemos la persona
    * ya asociada. Si no existe empleado, se rechaza.
@@ -91,22 +101,18 @@ class AuthService {
   }
 
   /**
-   * Solicita correo de recuperación de contraseña (Supabase Auth).
+   * Solicita correo de recuperación de contraseña: Keycloak envía un enlace a su
+   * propia pantalla de "actualizar contraseña" (requiere SMTP en el realm).
    *
    * - Nunca revela si el correo existe: cualquier fallo se registra en el log
    *   del servidor y la respuesta es siempre la misma.
    * - `redirectTo` llega del cliente: solo se acepta si apunta a un origen del
-   *   frontend autorizado. Si no, se descarta y Supabase usa su Site URL. Así el
-   *   enlace con el token de recuperación no puede enviarse a un sitio ajeno.
+   *   frontend autorizado; es a donde Keycloak regresa al terminar.
    */
   async solicitarReset(email, redirectTo) {
     const destino = esUrlPermitida(redirectTo) ? redirectTo : undefined;
     try {
-      const supabase = createUserAuthClient();
-      const { error } = await supabase.auth.resetPasswordForEmail(
-        email, destino ? { redirectTo: destino } : undefined
-      );
-      if (error) console.warn('[auth] recuperación de contraseña falló:', error.message);
+      await keycloak.enviarCorreoReset(email, destino);
     } catch (e) {
       console.warn('[auth] recuperación de contraseña falló:', e.message);
     }

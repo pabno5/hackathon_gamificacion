@@ -1,0 +1,33 @@
+{
+  "realm": "Cardenas",
+  "enabled": true,
+  "resetPasswordAllowed": true,
+  "clients": [
+    {
+      "clientId": "cardenas-app",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"]
+    },
+    {
+      "clientId": "cardenas-admin",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "cambia-este-secreto",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-cardenas-admin",
+      "enabled": true,
+      "serviceAccountClientId": "cardenas-admin",
+      "clientRoles": { "realm-management": ["manage-users", "view-users"] }
+    }
+  ]
+}

@@ -44,8 +44,8 @@ export default function LoginForm() {
         return;
       }
       toast.error("Credenciales inválidas. Verifica tu correo y contraseña.");
-    } catch {
-      toast.error("Error al iniciar sesión. Intenta de nuevo.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Error al iniciar sesión. Intenta de nuevo.");
     } finally {
       setEnviando(false);
     }
@@ -61,7 +61,7 @@ export default function LoginForm() {
     try {
       await authAPI.recuperarPassword({
         email: correo,
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: `${window.location.origin}/login`,
       });
       toast.success("Si el correo existe, te enviamos un enlace para restablecer la contraseña.");
       setModoReset(false);

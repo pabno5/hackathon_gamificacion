@@ -9,6 +9,8 @@ function createAuthRouter() {
   const controller = new AuthController(new AuthService());
 
   router.post('/login', authRateLimit, controller.login);
+  router.post('/refresh', authRateLimit, controller.refresh);
+  router.post('/logout', controller.logout);
   router.post('/recuperar-password', authRateLimit, controller.recuperarPassword);
 
   // Protegidas

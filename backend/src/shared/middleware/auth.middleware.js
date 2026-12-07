@@ -1,16 +1,16 @@
-const { getSupabaseClient } = require('../../infrastructure/supabase');
+const { verificarToken } = require('../../infrastructure/keycloak');
 const { UnauthorizedError, ForbiddenError } = require('../errors/AppError');
 const { getPool } = require('../../infrastructure/db');
 
 const pool = getPool();
 
 /**
- * Verifica JWT de Supabase Auth y carga datos del empleado.
+ * Verifica el JWT de Keycloak y carga datos del empleado.
  *
  * Header esperado: `Authorization: Bearer <jwt>`.
  *
  * En `req.user` deja:
- *   - auth_uid     UUID de auth.users
+ *   - auth_uid     id (sub) del usuario en Keycloak
  *   - email
  *   - id_empleado  PK en tabla empleados
  *   - id_persona
@@ -23,17 +23,20 @@ async function requireAuth(req, _res, next) {
     const header = req.headers.authorization || '';
     // Solo header Authorization. No se acepta el token por cookie: el navegador
     // la enviaría sola en peticiones de otros sitios (CSRF) y el frontend nunca
-    // la usó — guarda el JWT en el cliente de Supabase.
+    // la usó — guarda el JWT en localStorage.
     if (header.startsWith('Bearer ')) token = header.substring(7).trim();
 
     if (!token) throw new UnauthorizedError('No se proporcionó token');
 
-    const supabase = getSupabaseClient();
-    const { data, error } = await supabase.auth.getUser(token);
-    if (error || !data?.user) throw new UnauthorizedError('Token inválido o expirado');
+    let payload;
+    try {
+      payload = await verificarToken(token);
+    } catch {
+      throw new UnauthorizedError('Token inválido o expirado');
+    }
 
-    const authUid = data.user.id;
-    const email = data.user.email;
+    const authUid = payload.sub;
+    const email = payload.email;
 
     // Cargar empleado + rol vía SQL directo (más rápido que round-trip Supabase REST)
     const sql = `

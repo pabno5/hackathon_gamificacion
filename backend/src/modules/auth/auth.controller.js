@@ -16,6 +16,18 @@ class AuthController {
     res.json(ApiResponse.success(result));
   });
 
+  refresh = asyncHandler(async (req, res) => {
+    const { refresh_token } = req.body || {};
+    if (typeof refresh_token !== 'string' || !refresh_token) throw new ValidationError('refresh_token es requerido');
+    res.json(ApiResponse.success(await this.service.refrescar(refresh_token)));
+  });
+
+  logout = asyncHandler(async (req, res) => {
+    const { refresh_token } = req.body || {};
+    if (typeof refresh_token === 'string' && refresh_token) await this.service.logout(refresh_token);
+    res.json(ApiResponse.success({ cerrada: true }));
+  });
+
   profile = asyncHandler(async (req, res) => {
     const perfil = await this.service.perfilPorAuthUid(req.user.auth_uid);
     res.json(ApiResponse.success(perfil));

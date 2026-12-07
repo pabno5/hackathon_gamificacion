@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { supabase } from "./supabaseClient";
+import { getToken } from "../service/user.service";
 import { authAPI } from "../service/api";
 
 type Perfil = {
@@ -32,8 +32,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const cargarPerfil = useCallback(async () => {
     setLoading(true);
     try {
-      const { data: sess } = await supabase.auth.getSession();
-      if (!sess.session) {
+      if (!(await getToken())) {
         setUser(null);
         setRol(null);
         return;
@@ -52,17 +51,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     cargarPerfil();
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") {
-        setUser(null);
-        setRol(null);
-      } else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-        cargarPerfil();
-      }
-    });
-    return () => {
-      sub.subscription.unsubscribe();
-    };
+    // login/logout/refresh fallido emiten `auth-change` (ver user.service)
+    window.addEventListener("auth-change", cargarPerfil);
+    return () => window.removeEventListener("auth-change", cargarPerfil);
   }, [cargarPerfil]);
 
   return (

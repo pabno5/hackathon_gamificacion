@@ -2,7 +2,7 @@
 /**
  * Crea el primer usuario admin — Fase 1.8
  *
- * Crea el usuario en Supabase Auth (service role) y enlaza
+ * Crea el usuario en Keycloak (client de administración) y enlaza
  * personas + empleados con rol 'admin' y auth_uid.
  *
  * Uso:
@@ -11,9 +11,9 @@
  * Ejemplo:
  *   node scripts/create-admin.js admin@cardenas.co Clave1234 Pablo Cardenas 1098765432
  */
-const { createClient } = require('@supabase/supabase-js');
 const { Client } = require('pg');
 require('dotenv').config();
+const keycloak = require('../src/infrastructure/keycloak');
 
 async function main() {
   const [email, password, nombres, apellidos, documento] = process.argv.slice(2);
@@ -22,24 +22,15 @@ async function main() {
     process.exit(1);
   }
 
-  const supabase = createClient(
-    process.env.SUPABASE_PROJECT_URL,
-    process.env.SUPABASE_SERVICE_KEY,
-    { auth: { autoRefreshToken: false, persistSession: false } }
-  );
-
-  // 1. Crear usuario en Supabase Auth (confirmado)
-  const { data: authData, error: authErr } = await supabase.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-  });
-  if (authErr) {
-    console.error('Error creando usuario Auth:', authErr.message);
+  // 1. Crear usuario en Keycloak
+  let authUid;
+  try {
+    authUid = await keycloak.crearUsuario({ email, password, nombres, apellidos });
+  } catch (e) {
+    console.error('Error creando usuario en Keycloak:', e.message);
     process.exit(1);
   }
-  const authUid = authData.user.id;
-  console.log('Usuario Auth creado:', authUid);
+  console.log('Usuario Keycloak creado:', authUid);
 
   // 2. Insertar persona + empleado vía SQL (rol admin)
   const pg = new Client({ connectionString: process.env.SUPABASE_DATABASE_URL });
@@ -71,7 +62,8 @@ async function main() {
     console.log('\nListo. Login:', email);
   } catch (e) {
     await pg.query('ROLLBACK');
-    console.error('Error insertando admin, revirtiendo. Borra el usuario Auth manualmente si quedó:', authUid);
+    await keycloak.eliminarUsuario(authUid).catch(() => {});
+    console.error('Error insertando admin, revirtiendo (usuario de Keycloak eliminado).');
     console.error(e.message);
     process.exitCode = 1;
   } finally {

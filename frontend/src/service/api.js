@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { supabase } from '../lib/supabaseClient';
+import { getToken } from './user.service';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 // Fase 4: módulos nuevos viven en /api/v1.
@@ -11,21 +11,9 @@ const apiV1 = axios.create({ baseURL: API_V1, withCredentials: true });
 const apiLegacy = axios.create({ baseURL: API_BASE, withCredentials: true });
 
 async function attachToken(config) {
-  // Preferir el token vigente de Supabase (auto-refrescado) sobre el cacheado,
-  // que puede estar expirado. getSession() lee de memoria/localStorage de
-  // supabase-js y refresca si hace falta (FT-05: evita mandar JWT stale).
-  let token = null;
-  try {
-    const { data } = await supabase.auth.getSession();
-    token = data.session?.access_token || null;
-  } catch {
-    /* noop */
-  }
-  if (!token) token = localStorage.getItem('authToken');
-  if (token) {
-    localStorage.setItem('authToken', token);
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  // getToken() renueva el access token de Keycloak si está por expirar (FT-05: evita JWT stale).
+  const token = await getToken();
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 }
 

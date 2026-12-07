@@ -1,62 +1,79 @@
 /**
- * Auth contra Supabase.
- *   - login(email, password)  -> true | 'notRegister' | undefined
+ * Auth contra Keycloak (vía backend /api/v1/auth).
+ *   - login(email, password)  -> true | 'notRegister' | undefined (credenciales inválidas)
  *   - logout()                -> void
+ *   - getToken()              -> access token vigente (lo renueva si está por expirar) o null
+ * Cada cambio de sesión emite el evento `auth-change` en window (lo escucha authContext).
  */
-import { supabase } from '../lib/supabaseClient';
-
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 const API_URL = API_BASE.replace(/\/api$/, '/api/v1');
 
-function setToken(token) {
-  if (token) localStorage.setItem('authToken', token);
+const postJSON = (path, body) =>
+  fetch(`${API_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+const avisar = () => window.dispatchEvent(new Event('auth-change'));
+
+function saveTokens({ access_token, refresh_token }) {
+  localStorage.setItem('authToken', access_token);
+  localStorage.setItem('refreshToken', refresh_token);
 }
-function clearToken() {
+
+function clearTokens() {
   localStorage.removeItem('authToken');
+  localStorage.removeItem('refreshToken');
+}
+
+const expira = (token) => JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000;
+
+let renovando = null;
+export async function getToken() {
+  const token = localStorage.getItem('authToken');
+  if (!token) return null;
+  try {
+    if (expira(token) - Date.now() > 30_000) return token;
+  } catch {
+    clearTokens();
+    return null;
+  }
+  // Una sola renovación a la vez aunque varias peticiones la pidan
+  renovando ??= (async () => {
+    const res = await postJSON('/auth/refresh', { refresh_token: localStorage.getItem('refreshToken') });
+    if (!res.ok) {
+      clearTokens();
+      avisar();
+      return null;
+    }
+    const { data } = await res.json();
+    saveTokens(data);
+    return data.access_token;
+  })().finally(() => { renovando = null; });
+  return renovando;
 }
 
 export async function login(email, password) {
+  let res;
   try {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      const code = (error.message || '').toLowerCase();
-      console.warn('Login error:', error.message);
-      if (code.includes('invalid login')) return undefined;
-      return undefined;
-    }
-    const token = data.session?.access_token;
-    if (!token) return undefined;
-    setToken(token);
-
-    // Validar que el usuario tenga empleado vinculado
-    const resp = await fetch(`${API_URL}/auth/uid`, {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    });
-    const body = await resp.json().catch(() => ({}));
-    if (body?.code === 200 && body?.success) return true;
-    if (body?.code === 404) return 'notRegister';
-    return undefined;
-  } catch (e) {
-    console.error('login fatal:', e);
-    return undefined;
+    res = await postJSON('/auth/login', { email, password });
+  } catch {
+    throw new Error('No se pudo conectar con el servidor');
   }
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 401) return undefined;
+  if (res.status === 403) return 'notRegister';
+  if (!res.ok) throw new Error(body?.error?.message || 'No se pudo iniciar sesión');
+
+  saveTokens(body.data.session);
+  avisar();
+  return true;
 }
 
 export async function logout() {
-  try {
-    await supabase.auth.signOut();
-  } finally {
-    clearToken();
-  }
-}
-
-// Helper para que `api.js` lea el JWT vigente de Supabase si localStorage está vacío.
-export async function getCurrentToken() {
-  const cached = localStorage.getItem('authToken');
-  if (cached) return cached;
-  const { data } = await supabase.auth.getSession();
-  const t = data.session?.access_token || null;
-  if (t) setToken(t);
-  return t;
+  const refresh_token = localStorage.getItem('refreshToken');
+  clearTokens();
+  avisar();
+  if (refresh_token) await postJSON('/auth/logout', { refresh_token }).catch(() => {});
 }

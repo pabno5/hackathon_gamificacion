@@ -1,5 +1,5 @@
 // Validación de formato vive en empleados.schema.js + validate middleware.
-const { getSupabaseClient } = require('../../infrastructure/supabase');
+const keycloak = require('../../infrastructure/keycloak');
 const {
   ValidationError, NotFoundError, ConflictError, AppError,
 } = require('../../shared/errors/AppError');
@@ -23,7 +23,7 @@ class EmpleadosService {
   /**
    * Flujo crítico (ADM-01):
    * 1. Valida datos
-   * 2. Crea usuario en Supabase Auth (email + password)
+   * 2. Crea usuario en Keycloak (email + password)
    * 3. Crea persona + empleado en transacción con auth_uid
    * 4. El trigger de gamificación inicializa progreso automáticamente
    *
@@ -40,15 +40,16 @@ class EmpleadosService {
     const id_rol = await this.repo.getRolIdPorNombre(datos.rol);
     if (!id_rol) throw new ValidationError(`Rol inválido: ${datos.rol}`);
 
-    // 1. Crear usuario Auth
-    const supabase = getSupabaseClient();
-    const { data: authData, error: authErr } = await supabase.auth.admin.createUser({
-      email: datos.correo,
-      password: datos.password,
-      email_confirm: true,
-    });
-    if (authErr) throw new AppError(authErr.message, 400, 'AUTH_CREATE_FAILED');
-    const auth_uid = authData.user.id;
+    // 1. Crear usuario en Keycloak
+    let auth_uid;
+    try {
+      auth_uid = await keycloak.crearUsuario({
+        email: datos.correo, password: datos.password, nombres: datos.nombres, apellidos: datos.apellidos,
+      });
+    } catch (e) {
+      if (e.status === 409) throw new ConflictError('El correo ya está registrado en Keycloak');
+      throw new AppError(e.message, 400, 'AUTH_CREATE_FAILED');
+    }
 
     // 2. Crear persona + empleado
     try {
@@ -72,7 +73,7 @@ class EmpleadosService {
       return empleado;
     } catch (e) {
       // Rollback Auth si falló la inserción
-      await supabase.auth.admin.deleteUser(auth_uid).catch(() => {});
+      await keycloak.eliminarUsuario(auth_uid).catch(() => {});
       throw e;
     }
   }

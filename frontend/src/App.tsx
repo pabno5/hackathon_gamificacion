@@ -8,7 +8,6 @@ import { AppointmentChatSection } from "./components/AppointmentChatSection";
 import { ChatBot } from "./components/ChatBot";
 import { Footer } from "./components/Footer";
 import LoginForm from "./components/auth/LoginForm";
-import ResetPassword from "./components/auth/ResetPassword";
 import { Toaster } from "./components/ui/sonner";
 import CalendarioPage from "./pages/CalendarioPage";
 import AdminDashboardPage from "./pages/AdminDashboardPage";
@@ -70,7 +69,6 @@ export default function App() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPageWrapper />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
 
         {/* Portal de empleados: shell + rutas por rol */}
         <Route
