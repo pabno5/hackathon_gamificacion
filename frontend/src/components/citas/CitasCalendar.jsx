@@ -3,8 +3,8 @@ import { Calendar, momentLocalizer } from 'react-big-calendar';
 import moment from 'moment';
 import 'moment/locale/es';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
-import { citasAPI, personasAPI, medicosAPI } from '../../service/api';
-import { toast } from 'sonner@2.0.3';
+import { citasAPI, personasAPI, medicosAPI, sedesAPI } from '../../service/api';
+import { notifyClick } from '../../lib/progressTracker';
 import CitaModal from './CitaModal';
 import './CitasCalendar.css';
 
@@ -18,6 +18,7 @@ const CitasCalendar = () => {
   const [selectedCita, setSelectedCita] = useState(null);
   const [medicos, setMedicos] = useState([]);
   const [pacientes, setPacientes] = useState([]);
+  const [sedes, setSedes] = useState([]);
   const [currentView, setCurrentView] = useState('month');
   const [currentDate, setCurrentDate] = useState(new Date());
 
@@ -25,24 +26,33 @@ const CitasCalendar = () => {
   const loadCitas = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await citasAPI.getAll();
-      
+      // getTodas recorre la paginación: getAll() solo traía las 20 citas más
+      // recientes y el resto no aparecía en el calendario.
+      const response = await citasAPI.getTodas();
+
       if (response.data.success) {
         // Transformar citas a formato de eventos del calendario
-        const citasEvents = response.data.data.map(cita => ({
-          id: cita.id_cita,
-          title: `${cita.motivo || 'Cita médica'}`,
-          start: new Date(cita.fecha_cita),
-          end: new Date(new Date(cita.fecha_cita).getTime() + 60 * 60 * 1000), // +1 hora
-          resource: cita,
-          estado: cita.estado,
-        }));
+        const citasEvents = response.data.data.map(cita => {
+          const start = new Date(cita.fecha_cita);
+          // Fin real de la cita (hora_fin); +30 min solo si no viene.
+          const end = cita.fecha_fin
+            ? new Date(cita.fecha_fin)
+            : new Date(start.getTime() + 30 * 60 * 1000);
+          return {
+            id: cita.id_cita,
+            title: `${cita.motivo || 'Cita médica'}`,
+            start,
+            end,
+            resource: cita,
+            estado: cita.estado,
+          };
+        });
         
         setEvents(citasEvents);
       }
     } catch (error) {
       console.error('Error al cargar citas:', error);
-      toast.error('Error al cargar las citas');
+      alert('Error al cargar las citas');
     } finally {
       setLoading(false);
     }
@@ -51,9 +61,10 @@ const CitasCalendar = () => {
   // Cargar médicos y pacientes
   const loadData = useCallback(async () => {
     try {
-      const [medicosRes, personasRes] = await Promise.all([
+      const [medicosRes, personasRes, sedesRes] = await Promise.all([
         medicosAPI.getAll(),
-        personasAPI.getAll()
+        personasAPI.getTodos(), // todas las páginas: el selector solo mostraba 20 pacientes
+        sedesAPI.getAll({ activas: 'true' })
       ]);
 
       if (medicosRes.data.success) {
@@ -63,9 +74,12 @@ const CitasCalendar = () => {
       if (personasRes.data.success) {
         setPacientes(personasRes.data.data);
       }
+
+      if (sedesRes.data.success) {
+        setSedes(sedesRes.data.data);
+      }
     } catch (error) {
       console.error('Error al cargar datos:', error);
-      toast.error('Error al cargar médicos y pacientes');
     }
   }, []);
 
@@ -93,26 +107,33 @@ const CitasCalendar = () => {
   const handleSaveCita = async (citaData, file = null) => {
     try {
       if (selectedCita?.id_cita) {
+        // Elegir "Cancelada" en el selector de estado es cancelar la cita: se pide
+        // el motivo (CIT-10) igual que con el botón de cancelar. El backend
+        // rechaza una cancelación sin motivo.
+        if (citaData.estado === 'cancelada' && selectedCita.estado !== 'cancelada') {
+          await handleDeleteCita(selectedCita.id_cita);
+          return;
+        }
         // Actualizar (sin soporte de archivo por ahora)
         const response = await citasAPI.update(selectedCita.id_cita, citaData);
         if (response.data.success) {
-          toast.success('Cita actualizada exitosamente');
+          alert('Cita actualizada exitosamente');
           loadCitas();
         }
       } else {
         // Crear nueva (con soporte de archivo)
         const response = await citasAPI.create(citaData, file);
         if (response.data.success) {
-          const mensaje = file 
-            ? 'Cita creada exitosamente con documento adjunto' 
+          const mensaje = file
+            ? 'Cita creada exitosamente con documento adjunto'
             : 'Cita creada exitosamente';
-          toast.success(mensaje);
-          
-          // Mostrar información del documento si se subió
-          if (response.data.data?.documento) {
-            console.log('Documento subido:', response.data.data.documento);
-          }
-          
+          alert(mensaje);
+
+          // Gamificación: agendar presencial (R-04) o callcenter (R-05)
+          try {
+            notifyClick(citaData.canal === 'telefonico' ? 'R-05' : 'R-04');
+          } catch { /* noop */ }
+
           loadCitas();
         }
       }
@@ -120,25 +141,35 @@ const CitasCalendar = () => {
       setSelectedCita(null);
     } catch (error) {
       console.error('Error al guardar cita:', error);
-      toast.error(error.response?.data?.message || error.response?.data?.error || 'Error al guardar la cita');
+      // `data.error` es un objeto { code, message }: mostrarlo directo daba "[object Object]".
+      alert(error.response?.data?.message || 'Error al guardar la cita');
     }
   };
 
-  // Handler para eliminar cita
+  // Handler para cancelar cita — motivo obligatorio (CIT-10)
   const handleDeleteCita = async (id_cita) => {
-    if (!window.confirm('¿Está seguro de eliminar esta cita?')) return;
+    const motivo = window.prompt('Motivo de la cancelación (obligatorio):');
+    if (motivo === null) return; // usuario canceló el diálogo
+    if (!motivo || motivo.trim().length < 3) {
+      alert('El motivo de cancelación es obligatorio (mínimo 3 caracteres).');
+      return;
+    }
 
     try {
-      const response = await citasAPI.delete(id_cita);
+      const response = await citasAPI.cancelar(id_cita, motivo.trim());
       if (response.data.success) {
-        toast.success('Cita eliminada exitosamente');
+        alert('Cita cancelada exitosamente');
+
+        // Gamificación: cancelar cita con motivo (R-07)
+        try { notifyClick('R-07'); } catch { /* noop */ }
+
         loadCitas();
         setShowModal(false);
         setSelectedCita(null);
       }
     } catch (error) {
-      console.error('Error al eliminar cita:', error);
-      toast.error(error.response?.data?.message || 'Error al eliminar la cita');
+      console.error('Error al cancelar cita:', error);
+      alert(error.response?.data?.message || 'Error al cancelar la cita');
     }
   };
 
@@ -273,6 +304,7 @@ const CitasCalendar = () => {
           cita={selectedCita}
           medicos={medicos}
           pacientes={pacientes}
+          sedes={sedes}
           onSave={handleSaveCita}
           onDelete={handleDeleteCita}
           onClose={() => {
