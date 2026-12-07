@@ -30,7 +30,7 @@ function HomePage() {
       <ContrastToggle />
       <Navbar 
         onLoginClick={() => navigate("/login")}
-        onAgendarClick={() => navigate("/calendario")}
+        onAgendarClick={() => document.getElementById("agendar")?.scrollIntoView({ behavior: "smooth" })}
       />
       <HeroSlider />
       <ServicesSection />
