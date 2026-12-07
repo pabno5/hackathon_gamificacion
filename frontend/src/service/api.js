@@ -84,7 +84,8 @@ export const personasAPI = {
   getById: (id) => api.get(`/personas/${id}`),
   update: (id, data) => api.put(`/personas/${id}`, data),
   delete: (id) => api.delete(`/personas/${id}`),
-  getByDocumento: (numero_documento) => api.get(`/personas/documento/${numero_documento}`),
+  getByDocumento: (tipo_documento, numero_documento) =>
+    api.get(`/personas/documento/${encodeURIComponent(tipo_documento)}/${encodeURIComponent(numero_documento)}`),
 };
 
 // ============ MÉDICOS ============

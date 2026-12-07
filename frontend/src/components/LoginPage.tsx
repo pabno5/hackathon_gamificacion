@@ -66,6 +66,7 @@ export function LoginPage({ onBack }: LoginPageProps) {
   const [correo, setCorreo] = useState("");
   const [contrasena, setContrasena] = useState("");
 
+  const [existingUserTipo, setExistingUserTipo] = useState("CC");
   const [existingUserCedula, setExistingUserCedula] = useState("");
 
   // Track which form sections are completed
@@ -198,36 +199,43 @@ export function LoginPage({ onBack }: LoginPageProps) {
   const handleExistingUserSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!existingUserCedula.trim()) {
-      toast.error("Por favor ingresa un número de cédula válido");
+    const numero = existingUserCedula.trim();
+    if (!numero) {
+      toast.error("Por favor ingresa un número de documento válido");
       return;
     }
 
     try {
-      // Buscar usuario en el backend
-      toast.loading("Buscando usuario...");
-      const response = await personasAPI.getByDocumento(existingUserCedula.trim());
-      
-      // Cerrar el toast de loading
+      toast.loading("Buscando paciente...");
+      const response = await personasAPI.getByDocumento(existingUserTipo, numero);
       toast.dismiss();
-      
-      if (response.data.success && response.data.data) {
-        // Usuario encontrado
-        const usuario = response.data.data;
-        toast.success(`¡Usuario encontrado! Bienvenido ${usuario.nombres} ${usuario.apellidos}`);
-        updateProgress(10, "Datos del usuario recuperados");
-        
-        setCurrentView("schedulingAppointment");
-      } else {
-        // Usuario no encontrado
-        toast.error("No se encontró ningún usuario con ese número de cédula");
-      }
+
+      const usuario = response.data.data;
+      if (response.data.aviso) toast.warning(response.data.aviso);
+      toast.success(`¡Paciente encontrado! ${usuario.nombres} ${usuario.apellidos}`);
+      updateProgress(10, "Datos del paciente recuperados");
+      setCitasFormData({
+        ...citasFormData,
+        tipo_documento: usuario.tipo_documento,
+        numero_documento: usuario.numero_documento,
+        nombres: usuario.nombres,
+        apellidos: usuario.apellidos,
+        fecha_nacimiento: usuario.fecha_nacimiento?.split("T")[0] || "",
+        telefono: usuario.telefono || "",
+        direccion: usuario.direccion || "",
+        correoPaciente: usuario.correo || ""
+      });
+      setCurrentView("schedulingAppointment");
     } catch (error: any) {
       toast.dismiss();
-      console.error("Error al buscar usuario:", error);
-      
+      console.error("Error al buscar paciente:", error);
+
       if (error.response?.status === 404) {
-        toast.error("No se encontró ningún usuario con ese número de cédula. Por favor verifica el número o regístrate como nuevo usuario.");
+        // No existe: ir al registro con el documento ya diligenciado
+        if (error.response.data?.aviso) toast.warning(error.response.data.aviso);
+        toast.info("No encontramos ese documento. Completa el registro del paciente.");
+        setCitasFormData({ ...citasFormData, tipo_documento: existingUserTipo, numero_documento: numero });
+        setCurrentView("citas");
       } else {
         toast.error("Error al buscar el usuario. Por favor intenta de nuevo.");
       }
@@ -236,6 +244,10 @@ export function LoginPage({ onBack }: LoginPageProps) {
 
   const handleCitasSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!citasFormData.tipo_documento) {
+      toast.error("Selecciona el tipo de documento");
+      return;
+    }
     setIsSubmitting(true);
     setSubmitProgress(0);
 
@@ -246,7 +258,7 @@ export function LoginPage({ onBack }: LoginPageProps) {
       let pacienteId;
       
       try {
-        const pacienteResponse = await personasAPI.getByDocumento(citasFormData.numero_documento);
+        const pacienteResponse = await personasAPI.getByDocumento(citasFormData.tipo_documento, citasFormData.numero_documento);
         
         if (pacienteResponse.data.success && pacienteResponse.data.data) {
           // Paciente existe, usar su ID
@@ -475,8 +487,10 @@ export function LoginPage({ onBack }: LoginPageProps) {
                     <SelectContent>
                       <SelectItem value="CC">C.C. - Cédula de Ciudadanía</SelectItem>
                       <SelectItem value="TI">T.I. - Tarjeta de Identidad</SelectItem>
+                      <SelectItem value="RC">R.C. - Registro Civil</SelectItem>
                       <SelectItem value="CE">C.E. - Cédula de Extranjería</SelectItem>
                       <SelectItem value="PAS">PAS - Pasaporte</SelectItem>
+                      <SelectItem value="PPT">PPT - Permiso de Protección Temporal</SelectItem>
                       <SelectItem value="NIT">NIT - Número de Identificación Tributaria</SelectItem>
                     </SelectContent>
                   </Select>
@@ -873,17 +887,33 @@ export function LoginPage({ onBack }: LoginPageProps) {
                   {/* Title */}
                   <div className="text-center mb-10">
                     <h1 className="text-gray-800 mb-3">Usuario Antiguo</h1>
-                    <p className="text-gray-600">Ingresa tu número de cédula para continuar</p>
+                    <p className="text-gray-600">Ingresa el documento del paciente para continuar</p>
                   </div>
 
                   {/* Form */}
                   <form onSubmit={handleExistingUserSubmit} className="space-y-6">
                     <div className="space-y-2">
-                      <Label htmlFor="cedula" className="text-gray-700">Número de Cédula*</Label>
-                      <Input 
+                      <Label htmlFor="tipoDocumentoExistente" className="text-gray-700">Tipo de documento*</Label>
+                      <Select value={existingUserTipo} onValueChange={setExistingUserTipo}>
+                        <SelectTrigger id="tipoDocumentoExistente" className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl">
+                          <SelectValue placeholder="Selecciona el tipo de documento" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="CC">C.C. - Cédula de Ciudadanía</SelectItem>
+                          <SelectItem value="TI">T.I. - Tarjeta de Identidad</SelectItem>
+                          <SelectItem value="RC">R.C. - Registro Civil</SelectItem>
+                          <SelectItem value="CE">C.E. - Cédula de Extranjería</SelectItem>
+                          <SelectItem value="PAS">PAS - Pasaporte</SelectItem>
+                          <SelectItem value="PPT">PPT - Permiso de Protección Temporal</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="cedula" className="text-gray-700">Número de documento*</Label>
+                      <Input
                         id="cedula"
                         type="text"
-                        placeholder="Ingresa tu número de cédula"
+                        placeholder="Ingresa el número de documento"
                         className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl"
                         value={existingUserCedula}
                         onChange={(e) => setExistingUserCedula(e.target.value)}
@@ -1011,8 +1041,10 @@ export function LoginPage({ onBack }: LoginPageProps) {
                         <SelectContent>
                           <SelectItem value="CC">C.C. - Cédula de Ciudadanía</SelectItem>
                           <SelectItem value="TI">T.I. - Tarjeta de Identidad</SelectItem>
+                          <SelectItem value="RC">R.C. - Registro Civil</SelectItem>
                           <SelectItem value="CE">C.E. - Cédula de Extranjería</SelectItem>
                           <SelectItem value="PAS">PAS - Pasaporte</SelectItem>
+                          <SelectItem value="PPT">PPT - Permiso de Protección Temporal</SelectItem>
                           <SelectItem value="NIT">NIT - Número de Identificación Tributaria</SelectItem>
                         </SelectContent>
                       </Select>
