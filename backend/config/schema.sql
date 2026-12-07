@@ -67,7 +67,7 @@ CREATE TABLE medico_especialidad (
 CREATE TABLE documentos (
     id_documento UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     id_persona UUID NOT NULL,
-    tipo_documento VARCHAR(50) NOT NULL,   -- Ej: "Historia clínica", "Examen", "Receta"
+    tipo_documento VARCHAR(50) NOT NULL,   -- Ej: "Examen", "Receta"
     enlace TEXT NOT NULL,                  -- Enlace al archivo (PDF, imagen, etc.)
     fecha_subida TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (id_persona) REFERENCES personas (id_persona)

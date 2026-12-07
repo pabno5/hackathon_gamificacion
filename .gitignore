@@ -6,3 +6,4 @@ skills-lock.json
 #Secretos
 backend/.env
 backend/credentials/
+Documentos/respaldo_*.csv
