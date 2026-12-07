@@ -119,8 +119,12 @@ export default function PortalInicio() {
           onClick={() => handleOptionClick("Laboratorios")}
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
-          className="rounded-[20px] shadow-lg hover:shadow-2xl transition-all duration-300 overflow-hidden h-64"
+          className="relative rounded-[20px] shadow-lg hover:shadow-2xl transition-all duration-300 overflow-hidden h-64"
         >
+          {/* Las otras tarjetas traen el título dentro de la imagen; esta es una foto plana */}
+          <span className="absolute inset-0 z-10 flex items-center px-6 bg-[#0e7c86]/60 text-white text-5xl font-extrabold tracking-tight">
+            LABORATORIOS
+          </span>
           <ImageWithFallback
             src="https://images.unsplash.com/photo-1576669801838-1b1c52121e6a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtZWRpY2FsJTIwbGFib3JhdG9yeSUyMGVxdWlwbWVudHxlbnwxfHx8fDE3NjE3MDkwNDR8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral"
             alt="Laboratorios"

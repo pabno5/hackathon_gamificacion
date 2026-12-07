@@ -70,7 +70,8 @@ export default function AdminDashboardPage() {
     try {
       setLoading(true);
       const { data } = await gamificacionAPI.resumen();
-      if (data?.success) setResumen(data.data);
+      // pg devuelve NUMERIC como texto ("85.7"): se convierte para comparar y promediar
+      if (data?.success) setResumen(data.data.map((r: Resumen) => ({ ...r, porcentaje_completado: Number(r.porcentaje_completado ?? 0) })));
     } catch (e) {
       toast.error("Error al cargar resumen");
     } finally {
@@ -248,8 +249,8 @@ export default function AdminDashboardPage() {
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           <ProgressBar value={r.porcentaje_completado || 0} />
-                          <span className="text-sm font-semibold text-gray-700 w-12 text-right">
-                            {r.porcentaje_completado ?? 0}%
+                          <span className="text-sm font-semibold text-gray-700 w-12 shrink-0 text-right">
+                            {Math.round(r.porcentaje_completado ?? 0)}%
                           </span>
                         </div>
                         <div className="text-xs text-gray-400 mt-1">

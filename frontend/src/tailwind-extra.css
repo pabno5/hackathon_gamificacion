@@ -1,0 +1,6 @@
+/* index.css es Tailwind precompilado (export de Figma) y solo trae las clases que
+   usaba el diseño original. Este archivo genera en el build cualquier utilidad que
+   falte; los valores del tema van inline para no pisar las variables de index.css. */
+@import "tailwindcss/theme.css" layer(theme) theme(reference inline);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./";

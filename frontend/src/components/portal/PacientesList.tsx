@@ -57,7 +57,7 @@ export default function PacientesList() {
   return (
     <div className="w-full max-w-6xl mx-auto" data-feature-id="R-02">
       {/* Hero */}
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold mb-1" style={{ color: "#03D4D9" }}>Pacientes</h1>
           <p className="text-gray-600">Busca y consulta los pacientes registrados.</p>

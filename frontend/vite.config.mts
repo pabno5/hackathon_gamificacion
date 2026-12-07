@@ -1,10 +1,11 @@
 
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react-swc';
+import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   resolve: {
     extensions: ['.js', '.jsx', '.ts', '.tsx', '.json'],
     alias: {
@@ -17,14 +18,14 @@ export default defineConfig({
       'next-themes@0.4.6': 'next-themes',
       'lucide-react@0.487.0': 'lucide-react',
       'input-otp@1.4.2': 'input-otp',
-      'figma:asset/ff1e6d366e21d85ea85c6111243559274f0ec1dc.png': path.resolve(__dirname, './src/assets/ff1e6d366e21d85ea85c6111243559274f0ec1dc.png'),
-      'figma:asset/cda12ece160b21947d9650aba927cfd4197c57ba.png': path.resolve(__dirname, './src/assets/cda12ece160b21947d9650aba927cfd4197c57ba.png'),
-      'figma:asset/c6123da1d1fa11b834268dc92730f827e0785d29.png': path.resolve(__dirname, './src/assets/c6123da1d1fa11b834268dc92730f827e0785d29.png'),
-      'figma:asset/8cc4fced6842e681c0747116fc34eb05df488e2f.png': path.resolve(__dirname, './src/assets/8cc4fced6842e681c0747116fc34eb05df488e2f.png'),
-      'figma:asset/6c501743924c167a065891faff596b76e0bb3a89.png': path.resolve(__dirname, './src/assets/6c501743924c167a065891faff596b76e0bb3a89.png'),
-      'figma:asset/6843b322093b743526824ac458d70487d78f84eb.png': path.resolve(__dirname, './src/assets/6843b322093b743526824ac458d70487d78f84eb.png'),
-      'figma:asset/2b3771565ef8277b6c0f14cb804efe3e5eeb11aa.png': path.resolve(__dirname, './src/assets/2b3771565ef8277b6c0f14cb804efe3e5eeb11aa.png'),
-      'figma:asset/0f81a79a7598f5738326e881447109f058b5b8ff.png': path.resolve(__dirname, './src/assets/0f81a79a7598f5738326e881447109f058b5b8ff.png'),
+      'figma:asset/ff1e6d366e21d85ea85c6111243559274f0ec1dc.png': path.resolve(import.meta.dirname, './src/assets/ff1e6d366e21d85ea85c6111243559274f0ec1dc.png'),
+      'figma:asset/cda12ece160b21947d9650aba927cfd4197c57ba.png': path.resolve(import.meta.dirname, './src/assets/cda12ece160b21947d9650aba927cfd4197c57ba.png'),
+      'figma:asset/c6123da1d1fa11b834268dc92730f827e0785d29.png': path.resolve(import.meta.dirname, './src/assets/c6123da1d1fa11b834268dc92730f827e0785d29.png'),
+      'figma:asset/8cc4fced6842e681c0747116fc34eb05df488e2f.png': path.resolve(import.meta.dirname, './src/assets/8cc4fced6842e681c0747116fc34eb05df488e2f.png'),
+      'figma:asset/6c501743924c167a065891faff596b76e0bb3a89.png': path.resolve(import.meta.dirname, './src/assets/6c501743924c167a065891faff596b76e0bb3a89.png'),
+      'figma:asset/6843b322093b743526824ac458d70487d78f84eb.png': path.resolve(import.meta.dirname, './src/assets/6843b322093b743526824ac458d70487d78f84eb.png'),
+      'figma:asset/2b3771565ef8277b6c0f14cb804efe3e5eeb11aa.png': path.resolve(import.meta.dirname, './src/assets/2b3771565ef8277b6c0f14cb804efe3e5eeb11aa.png'),
+      'figma:asset/0f81a79a7598f5738326e881447109f058b5b8ff.png': path.resolve(import.meta.dirname, './src/assets/0f81a79a7598f5738326e881447109f058b5b8ff.png'),
       'embla-carousel-react@8.6.0': 'embla-carousel-react',
       'cmdk@1.1.1': 'cmdk',
       'class-variance-authority@0.7.1': 'class-variance-authority',
@@ -54,7 +55,7 @@ export default defineConfig({
       '@radix-ui/react-aspect-ratio@1.1.2': '@radix-ui/react-aspect-ratio',
       '@radix-ui/react-alert-dialog@1.1.6': '@radix-ui/react-alert-dialog',
       '@radix-ui/react-accordion@1.2.3': '@radix-ui/react-accordion',
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
   build: {

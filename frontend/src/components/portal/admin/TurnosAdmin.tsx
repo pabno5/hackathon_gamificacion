@@ -140,15 +140,15 @@ export default function TurnosAdmin() {
       {/* Jornada global */}
       <h2 className="text-xl font-semibold text-gray-800 mb-4">Jornada general</h2>
       <form onSubmit={guardarConfig} className="bg-gray-50 rounded-2xl p-6 mb-8 grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           <Label>Inicio</Label>
           <Input type="time" value={cfg.jornada_inicio} onChange={(e) => setCfg({ ...cfg, jornada_inicio: e.target.value })} required />
         </div>
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           <Label>Fin</Label>
           <Input type="time" value={cfg.jornada_fin} onChange={(e) => setCfg({ ...cfg, jornada_fin: e.target.value })} required />
         </div>
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           <Label>Duración de cita (min)</Label>
           <Input type="number" min={5} max={240} value={cfg.duracion_slot_min} onChange={(e) => setCfg({ ...cfg, duracion_slot_min: parseInt(e.target.value, 10) || 30 })} />
         </div>
@@ -161,7 +161,7 @@ export default function TurnosAdmin() {
 
       {/* Configuración por médico */}
       <h2 className="text-xl font-semibold text-gray-800 mb-4">Configuración por médico</h2>
-      <div className="mb-6 max-w-md">
+      <div className="mb-6 max-w-md flex flex-col gap-2">
         <Label>Médico</Label>
         <Select value={idMedico} onValueChange={setIdMedico}>
           <SelectTrigger><SelectValue placeholder="Selecciona un médico" /></SelectTrigger>
@@ -182,7 +182,7 @@ export default function TurnosAdmin() {
           <div className="bg-gray-50 rounded-2xl p-6">
             <h3 className="text-sm uppercase tracking-wide text-gray-500 mb-3">Turnos del día</h3>
             <div className="flex gap-4 items-end mb-4" style={{ flexWrap: "wrap" }}>
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 <Label>Fecha</Label>
                 <Input type="date" value={fechaTurnos} onChange={(e) => setFechaTurnos(e.target.value)} />
               </div>
@@ -230,11 +230,11 @@ export default function TurnosAdmin() {
           <div className="bg-gray-50 rounded-2xl p-6">
             <h3 className="text-sm uppercase tracking-wide text-gray-500 mb-3">Hora de almuerzo</h3>
             <div className="flex flex-wrap gap-4 items-end">
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 <Label>Inicio</Label>
                 <Input type="time" value={almuerzo.inicio} onChange={(e) => setAlmuerzo({ ...almuerzo, inicio: e.target.value })} />
               </div>
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 <Label>Fin</Label>
                 <Input type="time" value={almuerzo.fin} onChange={(e) => setAlmuerzo({ ...almuerzo, fin: e.target.value })} />
               </div>

@@ -63,8 +63,8 @@ export default function PortalLayout() {
           y solo trae las clases del monolito original — .z-40 no existe ahí. */}
       <header className="bg-white shadow-sm sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-20 gap-4">
-          <div className="flex items-center gap-4">
-            <img src={logoImage} alt="Cárdenas Visión" className="h-12 w-auto" />
+          <div className="flex items-center gap-4 min-w-0">
+            <img src={logoImage} alt="Cárdenas Visión" className="h-12 w-auto shrink-0" />
             <PortalNav />
           </div>
           <div className="flex items-center gap-4">
@@ -77,7 +77,7 @@ export default function PortalLayout() {
               </div>
               <span className="text-xs text-gray-500 w-9 text-right">{progress}%</span>
             </div>
-            <Button variant="outline" className="rounded-full" onClick={handleLogout}>
+            <Button variant="outline" className="rounded-full shrink-0" onClick={handleLogout}>
               Cerrar sesión
             </Button>
           </div>

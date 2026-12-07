@@ -17,11 +17,11 @@
 }
 
 .btn-nueva-cita {
-  background-color: #007bff;
+  background-color: #03D4D9;
   color: white;
   border: none;
   padding: 12px 24px;
-  border-radius: 6px;
+  border-radius: 9999px;
   cursor: pointer;
   font-size: 16px;
   font-weight: 500;
@@ -29,7 +29,7 @@
 }
 
 .btn-nueva-cita:hover {
-  background-color: #0056b3;
+  background-color: #02b8bd;
 }
 
 .calendar-legend {
@@ -111,9 +111,9 @@
 }
 
 .rbc-toolbar button.rbc-active {
-  background-color: #007bff;
+  background-color: #03D4D9;
   color: white;
-  border-color: #007bff;
+  border-color: #03D4D9;
 }
 
 /* Estilos para vista de día/semana */
@@ -188,7 +188,7 @@
 
 .spinner {
   border: 4px solid #f3f3f3;
-  border-top: 4px solid #007bff;
+  border-top: 4px solid #03D4D9;
   border-radius: 50%;
   width: 40px;
   height: 40px;

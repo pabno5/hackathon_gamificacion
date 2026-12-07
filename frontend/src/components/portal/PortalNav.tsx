@@ -41,7 +41,7 @@ export default function PortalNav() {
   if (!rol) return null;
   const visibles = ITEMS.filter((i) => i.roles.includes(rol));
   return (
-    <nav className="flex gap-2">
+    <nav className="flex gap-2 min-w-0 overflow-x-auto [scrollbar-width:none]">
       {visibles.map((i) => (
         <NavLink
           key={i.to}
@@ -49,7 +49,7 @@ export default function PortalNav() {
           data-feature-id={featureIdFor(i.to, rol)}
           data-tour-nav={i.to}
           className={({ isActive }) =>
-            `px-4 py-2 rounded-full text-sm transition-colors ${
+            `px-4 py-2 rounded-full text-sm whitespace-nowrap shrink-0 transition-colors ${
               isActive ? "bg-[#03D4D9] text-white" : "text-gray-600 hover:bg-gray-100"
             }`
           }

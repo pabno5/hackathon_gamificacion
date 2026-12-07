@@ -95,7 +95,7 @@ export default function EmpleadosAdmin() {
 
       {mostrarForm && (
         <form onSubmit={crear} className="bg-gray-50 rounded-2xl p-6 mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <Label>Tipo de documento</Label>
             <Select value={form.tipo_documento} onValueChange={(v) => setForm({ ...form, tipo_documento: v })}>
               <SelectTrigger><SelectValue /></SelectTrigger>
@@ -108,27 +108,27 @@ export default function EmpleadosAdmin() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <Label>Número de documento</Label>
             <Input value={form.numero_documento} onChange={(e) => setForm({ ...form, numero_documento: e.target.value })} required minLength={5} />
           </div>
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <Label>Nombres</Label>
             <Input value={form.nombres} onChange={(e) => setForm({ ...form, nombres: e.target.value })} required minLength={2} />
           </div>
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <Label>Apellidos</Label>
             <Input value={form.apellidos} onChange={(e) => setForm({ ...form, apellidos: e.target.value })} required minLength={2} />
           </div>
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <Label>Correo</Label>
             <Input type="email" value={form.correo} onChange={(e) => setForm({ ...form, correo: e.target.value })} required />
           </div>
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <Label>Contraseña temporal</Label>
             <Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required minLength={8} placeholder="Mínimo 8 caracteres" />
           </div>
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <Label>Rol</Label>
             <Select value={form.rol} onValueChange={(v) => setForm({ ...form, rol: v })}>
               <SelectTrigger><SelectValue /></SelectTrigger>
@@ -139,7 +139,7 @@ export default function EmpleadosAdmin() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <Label>Teléfono (opcional)</Label>
             <Input value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} />
           </div>

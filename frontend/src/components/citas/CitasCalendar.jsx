@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Calendar, momentLocalizer } from 'react-big-calendar';
 import moment from 'moment';
-import 'moment/locale/es';
+// Vite resuelve moment a dist/moment.js (ESM); el locale debe registrarse en esa misma instancia
+import 'moment/dist/locale/es';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import { citasAPI, personasAPI, medicosAPI, sedesAPI } from '../../service/api';
 import { notifyClick } from '../../lib/progressTracker';

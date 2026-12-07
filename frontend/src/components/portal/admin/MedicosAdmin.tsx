@@ -97,7 +97,7 @@ export default function MedicosAdmin() {
       <h2 className="text-xl font-semibold text-gray-800 mb-4">Médicos ({medicos.length})</h2>
 
       <form onSubmit={crear} className="bg-gray-50 rounded-2xl p-6 mb-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           <Label>Empleado (rol médico)</Label>
           <Select value={idEmpleado} onValueChange={setIdEmpleado}>
             <SelectTrigger><SelectValue placeholder="Selecciona empleado" /></SelectTrigger>
@@ -110,7 +110,7 @@ export default function MedicosAdmin() {
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           <Label>Número de licencia</Label>
           <Input value={licencia} onChange={(e) => setLicencia(e.target.value)} required />
         </div>
