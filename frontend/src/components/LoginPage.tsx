@@ -88,8 +88,9 @@ export function LoginPage({ onBack }: LoginPageProps) {
     if (currentView === "options") {
       try {
         await logout();
+        toast.success("Sesión cerrada");
       } catch (e) {
-        // noop
+        toast.error("No se pudo cerrar la sesión en el servidor");
       } finally {
         onBack();
       }
@@ -100,19 +101,21 @@ export function LoginPage({ onBack }: LoginPageProps) {
 
   const handleSubmit = async(e: React.FormEvent) => {
     e.preventDefault();
-    updateProgress(10, "Acceso exitoso al sistema");
+    const toastId = toast.loading("Iniciando sesión...");
 
     try {
       const auth = await login(correo, contrasena);
+      updateProgress(10, "Acceso exitoso al sistema");
 
-      if (auth == true) {
+      if (auth === true) {
+        toast.success("Sesión iniciada", { id: toastId });
         setCurrentView("options");
-      }
-      if (auth == 'notRegister') {
+      } else {
+        toast.info("Sesión iniciada. Completa tu registro para continuar", { id: toastId });
         setCurrentView("registration");
       }
-    } catch (err) {
-      console.log("Error iniciando sesión");
+    } catch (err: any) {
+      toast.error(err.message || "Error iniciando sesión", { id: toastId });
     }
   };
 
@@ -131,7 +134,6 @@ export function LoginPage({ onBack }: LoginPageProps) {
       };
 
       await registerUser(payload);
-      toast.success("Registro completado correctamente");
 
       // Prefill datos en formulario de citas
       setCitasFormData({
@@ -145,7 +147,7 @@ export function LoginPage({ onBack }: LoginPageProps) {
         direccion: payload.direccion || "",
       });
       updateProgress(10, "Registro de empleado completado");
-      toast.info("Registro completado. Redirigiendo al menú principal");
+      toast.success("Registro completado. Redirigiendo al menú principal");
       setCurrentView("options");
 
       setFormData({
@@ -157,9 +159,8 @@ export function LoginPage({ onBack }: LoginPageProps) {
         phone: "",
         address: ""
       });
-    } catch (err) {
-      toast.error("No se pudo completar el registro");
-      console.error(err);
+    } catch (err: any) {
+      toast.error(err.message || "No se pudo completar el registro");
     }
   };
 
@@ -251,61 +252,48 @@ export function LoginPage({ onBack }: LoginPageProps) {
     setIsSubmitting(true);
     setSubmitProgress(0);
 
+    const toastId = toast.loading("Guardando datos del paciente...");
     try {
-      toast.loading("Guardando datos del paciente...");
-      
-      // Paso 1: Buscar o crear el paciente
+      // Buscar o crear el paciente
       let pacienteId;
-      
+      let mensaje = "Paciente encontrado. Ahora agenda la cita.";
+
       try {
         const pacienteResponse = await personasAPI.getByDocumento(citasFormData.tipo_documento, citasFormData.numero_documento);
-        
-        if (pacienteResponse.data.success && pacienteResponse.data.data) {
-          // Paciente existe, usar su ID
-          pacienteId = pacienteResponse.data.data.id_persona;
-          toast.info("Paciente encontrado en el sistema");
-        }
+        pacienteId = pacienteResponse.data.data?.id_persona;
       } catch (err: any) {
+        if (err.response?.status !== 404) throw err;
         // Paciente no existe, crear uno nuevo
-        if (err.response?.status === 404) {
-          toast.loading("Creando nuevo paciente...");
-          const nuevoPaciente = await personasAPI.create({
-            tipo_documento: citasFormData.tipo_documento,
-            numero_documento: citasFormData.numero_documento,
-            nombres: citasFormData.nombres,
-            apellidos: citasFormData.apellidos,
-            fecha_nacimiento: citasFormData.fecha_nacimiento,
-            telefono: citasFormData.telefono,
-            direccion: citasFormData.direccion,
-            correo: citasFormData.correoPaciente
-          });
-          
-          if (nuevoPaciente.data.success && nuevoPaciente.data.data) {
-            pacienteId = nuevoPaciente.data.data.id_persona;
-            toast.success("Paciente creado exitosamente");
-          }
-        }
+        toast.loading("Creando nuevo paciente...", { id: toastId });
+        const nuevoPaciente = await personasAPI.create({
+          tipo_documento: citasFormData.tipo_documento,
+          numero_documento: citasFormData.numero_documento,
+          nombres: citasFormData.nombres,
+          apellidos: citasFormData.apellidos,
+          fecha_nacimiento: citasFormData.fecha_nacimiento,
+          telefono: citasFormData.telefono,
+          direccion: citasFormData.direccion,
+          correo: citasFormData.correoPaciente
+        });
+        pacienteId = nuevoPaciente.data.data?.id_persona;
+        mensaje = "Paciente guardado correctamente. Ahora agenda la cita.";
       }
-      
+
       if (!pacienteId) {
-        toast.dismiss();
-        toast.error("No se pudo crear o encontrar el paciente");
+        toast.error("No se pudo crear o encontrar el paciente", { id: toastId });
         setIsSubmitting(false);
         return;
       }
-      
-      // Si llegamos aquí, el paciente se guardó exitosamente (200)
-      toast.dismiss();
-      toast.success("Datos guardados correctamente. Ahora agenda la cita.");
+
+      toast.success(mensaje, { id: toastId });
       updateProgress(10, "Paciente registrado. Agendando cita...");
       setIsSubmitting(false);
       setCurrentView("schedulingAppointment");
-      
+
     } catch (error: any) {
-      toast.dismiss();
       setIsSubmitting(false);
       console.error("Error al guardar datos del paciente:", error);
-      toast.error(error.response?.data?.message || "Error al guardar los datos del paciente. Por favor intenta de nuevo.");
+      toast.error(error.response?.data?.message || "Error al guardar los datos del paciente. Por favor intenta de nuevo.", { id: toastId });
     }
   };
 

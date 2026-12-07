@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import './CitaModal.css';
+import { toast } from 'sonner@2.0.3';
 
 const CitaModal = ({ cita, medicos, pacientes, onSave, onDelete, onClose }) => {
   const [formData, setFormData] = useState({
@@ -86,7 +87,7 @@ const CitaModal = ({ cita, medicos, pacientes, onSave, onDelete, onClose }) => {
       // Validar tamaño (10MB)
       const maxSize = 10 * 1024 * 1024; // 10MB en bytes
       if (file.size > maxSize) {
-        alert('El archivo es demasiado grande. Tamaño máximo: 10MB');
+        toast.error('El archivo es demasiado grande. Tamaño máximo: 10MB');
         e.target.value = '';
         return;
       }
@@ -104,7 +105,7 @@ const CitaModal = ({ cita, medicos, pacientes, onSave, onDelete, onClose }) => {
       ];
 
       if (!allowedTypes.includes(file.type)) {
-        alert('Tipo de archivo no permitido. Solo se permiten: PDF, imágenes (JPG, PNG) y documentos (DOC, DOCX, XLS, XLSX)');
+        toast.error('Tipo de archivo no permitido. Solo se permiten: PDF, imágenes (JPG, PNG) y documentos (DOC, DOCX, XLS, XLSX)');
         e.target.value = '';
         return;
       }

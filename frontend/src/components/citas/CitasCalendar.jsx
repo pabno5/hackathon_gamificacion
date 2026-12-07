@@ -4,6 +4,7 @@ import moment from 'moment';
 import 'moment/locale/es';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import { citasAPI, personasAPI, medicosAPI } from '../../service/api';
+import { toast } from 'sonner@2.0.3';
 import CitaModal from './CitaModal';
 import './CitasCalendar.css';
 
@@ -41,7 +42,7 @@ const CitasCalendar = () => {
       }
     } catch (error) {
       console.error('Error al cargar citas:', error);
-      alert('Error al cargar las citas');
+      toast.error('Error al cargar las citas');
     } finally {
       setLoading(false);
     }
@@ -64,6 +65,7 @@ const CitasCalendar = () => {
       }
     } catch (error) {
       console.error('Error al cargar datos:', error);
+      toast.error('Error al cargar médicos y pacientes');
     }
   }, []);
 
@@ -94,7 +96,7 @@ const CitasCalendar = () => {
         // Actualizar (sin soporte de archivo por ahora)
         const response = await citasAPI.update(selectedCita.id_cita, citaData);
         if (response.data.success) {
-          alert('Cita actualizada exitosamente');
+          toast.success('Cita actualizada exitosamente');
           loadCitas();
         }
       } else {
@@ -104,7 +106,7 @@ const CitasCalendar = () => {
           const mensaje = file 
             ? 'Cita creada exitosamente con documento adjunto' 
             : 'Cita creada exitosamente';
-          alert(mensaje);
+          toast.success(mensaje);
           
           // Mostrar información del documento si se subió
           if (response.data.data?.documento) {
@@ -118,7 +120,7 @@ const CitasCalendar = () => {
       setSelectedCita(null);
     } catch (error) {
       console.error('Error al guardar cita:', error);
-      alert(error.response?.data?.error || 'Error al guardar la cita');
+      toast.error(error.response?.data?.message || error.response?.data?.error || 'Error al guardar la cita');
     }
   };
 
@@ -129,14 +131,14 @@ const CitasCalendar = () => {
     try {
       const response = await citasAPI.delete(id_cita);
       if (response.data.success) {
-        alert('Cita eliminada exitosamente');
+        toast.success('Cita eliminada exitosamente');
         loadCitas();
         setShowModal(false);
         setSelectedCita(null);
       }
     } catch (error) {
       console.error('Error al eliminar cita:', error);
-      alert('Error al eliminar la cita');
+      toast.error(error.response?.data?.message || 'Error al eliminar la cita');
     }
   };
 

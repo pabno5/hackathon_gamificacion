@@ -36,38 +36,30 @@ export async function getToken() {
   return data.access_token;
 }
 
+// Devuelve true | 'notRegister'; lanza Error con mensaje legible si falla
 export async function login(email, password) {
+  let response;
   try {
-    const response = await postJSON('/auth/login', { email, password });
-    const data = await response.json();
-    if (!response.ok) {
-      console.log(data.message);
-      return;
-    }
-    saveTokens(data);
-
-    // Llamada al endpoint del backend para obtener el perfil del usuario autenticado
-    const profile = await fetch(`${API_URL}/auth/uid`, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${data.access_token}`,
-        "Content-Type": "application/json"
-      }
-    });
-    const userProfile = await profile.json();
-
-    console.log(userProfile);
-
-    if (userProfile.code === 200 && userProfile.success) {
-      return true;
-    }
-    if (userProfile.code === 404) {
-      return 'notRegister';
-    }
-  } catch (error) {
-    console.log(error);
+    response = await postJSON('/auth/login', { email, password });
+  } catch {
+    throw new Error('No se pudo conectar con el servidor');
   }
-};
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'No se pudo iniciar sesión');
+  }
+  saveTokens(data);
+
+  // Perfil del usuario autenticado
+  const profile = await fetch(`${API_URL}/auth/uid`, {
+    headers: { Authorization: `Bearer ${data.access_token}` }
+  });
+  const userProfile = await profile.json();
+
+  if (userProfile.code === 200 && userProfile.success) return true;
+  if (userProfile.code === 404) return 'notRegister';
+  throw new Error(userProfile.message || 'No se pudo obtener el perfil del usuario');
+}
 
 export async function logout() {
   const refresh_token = localStorage.getItem('refreshToken');
