@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { agendaAPI } from '../../service/api';
+import { useNavigate } from 'react-router-dom';
+import { agendaAPI, personasAPI } from '../../service/api';
 import './CitaModal.css';
 import { toast } from 'sonner@2.0.3';
 
@@ -13,7 +14,13 @@ const localHora = (d) => {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-const CitaModal = ({ cita, medicos, pacientes, sedes = [], onSave, onDelete, onClose }) => {
+const CitaModal = ({ cita, medicos, sedes = [], onSave, onDelete, onClose }) => {
+  const navigate = useNavigate();
+  // Paciente: se busca por número de documento (no se precargan todos)
+  const [docBusqueda, setDocBusqueda] = useState('');
+  const [paciente, setPaciente] = useState(null);
+  const [buscandoPaciente, setBuscandoPaciente] = useState(false);
+  const [pacienteNoEncontrado, setPacienteNoEncontrado] = useState(false);
   const [formData, setFormData] = useState({
     id_paciente: '',
     id_medico: '',
@@ -43,6 +50,10 @@ const CitaModal = ({ cita, medicos, pacientes, sedes = [], onSave, onDelete, onC
       // (Sin console.log de la cita: contiene datos personales del paciente y
       // quedaban visibles en la consola del navegador.)
       const dt = cita.fecha_cita ? new Date(cita.fecha_cita) : null;
+      // Al editar, la cita ya trae los datos del paciente
+      setPaciente(cita.paciente?.id_persona ? cita.paciente : null);
+      setDocBusqueda(cita.paciente?.numero_documento || '');
+      setPacienteNoEncontrado(false);
       setFormData({
         id_paciente: cita.id_paciente || '',
         id_medico: cita.id_medico || '',
@@ -193,7 +204,7 @@ const CitaModal = ({ cita, medicos, pacientes, sedes = [], onSave, onDelete, onC
     const newErrors = {};
 
     if (!formData.id_paciente) {
-      newErrors.id_paciente = 'Debe seleccionar un paciente';
+      newErrors.id_paciente = 'Busca y selecciona al paciente por su documento';
     }
 
     if (!formData.id_medico) {
@@ -259,6 +270,35 @@ const CitaModal = ({ cita, medicos, pacientes, sedes = [], onSave, onDelete, onC
     }
   };
 
+  const buscarPaciente = async () => {
+    const doc = docBusqueda.trim();
+    if (!doc) {
+      setErrors((prev) => ({ ...prev, id_paciente: 'Escribe el número de documento' }));
+      return;
+    }
+    setBuscandoPaciente(true);
+    setPacienteNoEncontrado(false);
+    try {
+      const { data } = await personasAPI.getByDocumento(doc);
+      setPaciente(data.data);
+      setFormData((prev) => ({ ...prev, id_paciente: data.data.id_persona }));
+      setErrors((prev) => ({ ...prev, id_paciente: '' }));
+    } catch (err) {
+      setPaciente(null);
+      setFormData((prev) => ({ ...prev, id_paciente: '' }));
+      if (err.response?.status === 404) setPacienteNoEncontrado(true);
+      else toast.error('No se pudo buscar el paciente. Intenta de nuevo.');
+    } finally {
+      setBuscandoPaciente(false);
+    }
+  };
+
+  const cambiarPaciente = () => {
+    setPaciente(null);
+    setDocBusqueda('');
+    setFormData((prev) => ({ ...prev, id_paciente: '' }));
+  };
+
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
@@ -269,23 +309,45 @@ const CitaModal = ({ cita, medicos, pacientes, sedes = [], onSave, onDelete, onC
 
         <form onSubmit={handleSubmit} className="cita-form">
           <div className="form-group">
-            <label htmlFor="id_paciente">
+            <label htmlFor="doc_paciente">
               Paciente <span className="required">*</span>
             </label>
-            <select
-              id="id_paciente"
-              name="id_paciente"
-              value={formData.id_paciente}
-              onChange={handleChange}
-              className={errors.id_paciente ? 'error' : ''}
-            >
-              <option value="">Seleccione un paciente</option>
-              {pacientes.map(paciente => (
-                <option key={paciente.id_persona} value={paciente.id_persona}>
-                  {paciente.nombres} {paciente.apellidos} - {paciente.numero_documento}
-                </option>
-              ))}
-            </select>
+            {paciente ? (
+              <div className="paciente-seleccionado">
+                <div>
+                  <strong>{paciente.nombres} {paciente.apellidos}</strong>
+                  <small>{paciente.tipo_documento} {paciente.numero_documento}</small>
+                </div>
+                <button type="button" className="btn-cancel" onClick={cambiarPaciente}>
+                  Cambiar
+                </button>
+              </div>
+            ) : (
+              <div className="paciente-busqueda">
+                <input
+                  id="doc_paciente"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="Número de documento del paciente"
+                  value={docBusqueda}
+                  onChange={(e) => { setDocBusqueda(e.target.value); setPacienteNoEncontrado(false); }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); buscarPaciente(); } }}
+                  className={errors.id_paciente ? 'error' : ''}
+                  autoFocus
+                />
+                <button type="button" className="btn-save" onClick={buscarPaciente} disabled={buscandoPaciente}>
+                  {buscandoPaciente ? 'Buscando...' : 'Buscar'}
+                </button>
+              </div>
+            )}
+            {pacienteNoEncontrado && (
+              <div className="paciente-no-encontrado">
+                <span>No hay ningún paciente con ese documento.</span>
+                <button type="button" className="btn-cancel" onClick={() => { onClose(); navigate('/portal/citas'); }}>
+                  Registrar paciente
+                </button>
+              </div>
+            )}
             {errors.id_paciente && <span className="error-message">{errors.id_paciente}</span>}
           </div>
 

@@ -200,65 +200,7 @@ CREATE TABLE documentos (
 );
 CREATE INDEX idx_documentos_persona ON documentos(id_persona);
 
--- ============================================================
--- 11. HISTORIAS CLÍNICAS
--- ============================================================
-CREATE TABLE historias_clinicas (
-    id_historia                     UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    id_paciente                     UUID NOT NULL REFERENCES personas(id_persona)
-                                        ON UPDATE CASCADE ON DELETE RESTRICT,
-    id_medico                       UUID REFERENCES medicos(id_medico)
-                                        ON UPDATE CASCADE ON DELETE SET NULL,
-    id_cita                         UUID REFERENCES citas(id_cita)
-                                        ON UPDATE CASCADE ON DELETE SET NULL,
-    motivo_consulta                 TEXT,
-    enfermedad_actual               TEXT,
-    antecedentes_patologicos        TEXT,
-    antecedentes_quirurgicos        TEXT,
-    alergias                        TEXT,
-    antecedentes_traumaticos        TEXT,
-    antecedentes_farmacologicos     TEXT,
-    antecedentes_gineco_obstetricos TEXT,
-    habitos                         TEXT,
-    antecedentes_familiares         TEXT,
-    revision_general                TEXT,
-    revision_cardiovascular         TEXT,
-    revision_respiratorio           TEXT,
-    revision_digestivo              TEXT,
-    revision_urinario               TEXT,
-    revision_nervioso               TEXT,
-    revision_musculo_esqueletico    TEXT,
-    revision_sensorial              TEXT,
-    tension_arterial                VARCHAR(20),
-    frecuencia_cardiaca             VARCHAR(20),
-    frecuencia_respiratoria         VARCHAR(20),
-    temperatura                     VARCHAR(10),
-    peso                            VARCHAR(10),
-    talla                           VARCHAR(10),
-    exploracion_sistemas            TEXT,
-    agudeza_visual                  TEXT,
-    fondo_ojo                       TEXT,
-    reflejos_pupilares              TEXT,
-    diagnostico_principal           TEXT,
-    diagnostico_secundario          TEXT,
-    medicamentos_recetados          TEXT,
-    indicaciones_paciente           TEXT,
-    recomendaciones                 TEXT,
-    interconsultas_examenes         TEXT,
-    evolucion_seguimiento           TEXT,
-    nombre_medico                   VARCHAR(200),
-    especialidad_medico             VARCHAR(100),
-    registro_profesional            VARCHAR(50),
-    fecha_firma                     DATE,
-    created_at                      TIMESTAMP DEFAULT NOW() NOT NULL,
-    updated_at                      TIMESTAMP DEFAULT NOW() NOT NULL,
-    created_by                      UUID REFERENCES empleados(id_empleado),
-    updated_by                      UUID REFERENCES empleados(id_empleado),
-    deleted_at                      TIMESTAMP
-);
-CREATE INDEX idx_hc_paciente ON historias_clinicas(id_paciente);
-CREATE INDEX idx_hc_medico ON historias_clinicas(id_medico);
-CREATE INDEX idx_hc_created_at ON historias_clinicas(created_at DESC);
+-- 11. (Historia clínica retirada: la gestiona la clínica en su propio sistema)
 
 -- ============================================================
 -- 12. GAMIFICACIÓN — CATÁLOGO DE FEATURES
@@ -347,7 +289,6 @@ CREATE TRIGGER set_updated_at_medicos     BEFORE UPDATE ON medicos            FO
 CREATE TRIGGER set_updated_at_especialid  BEFORE UPDATE ON especialidades     FOR EACH ROW EXECUTE FUNCTION trigger_set_updated_at();
 CREATE TRIGGER set_updated_at_sedes       BEFORE UPDATE ON sedes              FOR EACH ROW EXECUTE FUNCTION trigger_set_updated_at();
 CREATE TRIGGER set_updated_at_citas       BEFORE UPDATE ON citas              FOR EACH ROW EXECUTE FUNCTION trigger_set_updated_at();
-CREATE TRIGGER set_updated_at_historias   BEFORE UPDATE ON historias_clinicas FOR EACH ROW EXECUTE FUNCTION trigger_set_updated_at();
 CREATE TRIGGER set_updated_at_gp          BEFORE UPDATE ON gamificacion_progreso FOR EACH ROW EXECUTE FUNCTION trigger_set_updated_at();
 
 -- 16.2 Audit automático
@@ -375,7 +316,6 @@ BEGIN
     v_pk_col := CASE TG_TABLE_NAME
         WHEN 'personas'           THEN 'id_persona'
         WHEN 'citas'              THEN 'id_cita'
-        WHEN 'historias_clinicas' THEN 'id_historia'
         WHEN 'empleados'          THEN 'id_empleado'
         ELSE NULL END;
 
@@ -395,7 +335,6 @@ $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER audit_personas  AFTER INSERT OR UPDATE OR DELETE ON personas           FOR EACH ROW EXECUTE FUNCTION trigger_audit_log();
 CREATE TRIGGER audit_citas     AFTER INSERT OR UPDATE OR DELETE ON citas              FOR EACH ROW EXECUTE FUNCTION trigger_audit_log();
-CREATE TRIGGER audit_historias AFTER INSERT OR UPDATE OR DELETE ON historias_clinicas FOR EACH ROW EXECUTE FUNCTION trigger_audit_log();
 CREATE TRIGGER audit_empleados AFTER INSERT OR UPDATE OR DELETE ON empleados          FOR EACH ROW EXECUTE FUNCTION trigger_audit_log();
 
 -- 16.3 Inicializar progreso de gamificación al crear empleado
@@ -466,7 +405,6 @@ WHERE emp.activo = TRUE;
 ALTER TABLE personas              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE empleados             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE citas                 ENABLE ROW LEVEL SECURITY;
-ALTER TABLE historias_clinicas    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gamificacion_progreso ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_log             ENABLE ROW LEVEL SECURITY;
 
@@ -501,10 +439,6 @@ CREATE POLICY "medico_ve_sus_citas" ON citas FOR SELECT
         AND id_medico = (SELECT id_medico FROM medicos WHERE id_empleado = get_empleado_actual())
     );
 
-CREATE POLICY "medico_admin_leen_historias" ON historias_clinicas FOR SELECT
-    USING (get_rol_actual() IN ('medico','admin'));
-CREATE POLICY "recepcionista_lee_historias_basico" ON historias_clinicas FOR SELECT
-    USING (get_rol_actual() = 'recepcionista');
 
 CREATE POLICY "empleado_ve_su_progreso" ON gamificacion_progreso FOR SELECT
     USING (id_empleado = get_empleado_actual() OR get_rol_actual() = 'admin');

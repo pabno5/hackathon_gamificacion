@@ -60,7 +60,7 @@ async function marcarTourCompletado() {
 
 /**
  * Features cuya ancla vive dentro de una vista que NO está montada durante
- * el tour (forms condicionales de CitasFlow/HistoriasFlow/admin) o que aún
+ * el tour (forms condicionales de CitasFlow/admin) o que aún
  * no tiene data-feature-id en el frontend. Fallback: anclar el paso al ítem
  * del nav de la sección donde se usa la feature (data-tour-nav en PortalNav).
  */
@@ -68,10 +68,6 @@ const NAV_FALLBACK: Record<string, { ruta: string; seccion: string }> = {
   'R-03': { ruta: '/portal/citas', seccion: 'Citas' },
   'R-05': { ruta: '/portal/citas', seccion: 'Citas' },
   'R-07': { ruta: '/portal/agenda', seccion: 'Agenda' },
-  'M-04': { ruta: '/portal/historias', seccion: 'Historias' },
-  'M-05': { ruta: '/portal/historias', seccion: 'Historias' },
-  'M-06': { ruta: '/portal/historias', seccion: 'Historias' },
-  'M-07': { ruta: '/portal/historias', seccion: 'Historias' },
   'A-04': { ruta: '/portal/admin', seccion: 'Administración' },
   'A-05': { ruta: '/portal/admin', seccion: 'Administración' },
   'A-06': { ruta: '/portal/admin', seccion: 'Administración' },

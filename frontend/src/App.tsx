@@ -16,7 +16,6 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import PortalLayout from "./components/portal/PortalLayout";
 import PortalInicio from "./components/portal/PortalInicio";
 import CitasFlow from "./components/portal/CitasFlow";
-import HistoriasFlow from "./components/portal/HistoriasFlow";
 import PacientesList from "./components/portal/PacientesList";
 import GestionPage from "./components/portal/admin/GestionPage";
 import { AuthProvider, useAuth } from "./lib/authContext";
@@ -93,16 +92,8 @@ export default function App() {
           <Route
             path="citas"
             element={
-              <ProtectedRoute roles={["recepcionista", "admin"]}>
+              <ProtectedRoute roles={["recepcionista", "admin", "medico"]}>
                 <CitasFlow />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="historias"
-            element={
-              <ProtectedRoute roles={["medico", "admin", "recepcionista"]}>
-                <HistoriasFlow />
               </ProtectedRoute>
             }
           />
@@ -122,11 +113,14 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          {/* Rutas del portal que ya no existen (p. ej. /portal/historias) */}
+          <Route path="*" element={<Navigate to="/portal/inicio" replace />} />
         </Route>
 
         {/* Compat: rutas viejas redirigen a las nuevas */}
         <Route path="/admin" element={<Navigate to="/portal/dashboard" replace />} />
         <Route path="/calendario" element={<Navigate to="/portal/agenda" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Toaster />
       </AuthProvider>

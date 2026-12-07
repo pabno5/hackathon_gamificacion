@@ -4,7 +4,7 @@ import moment from 'moment';
 // Vite resuelve moment a dist/moment.js (ESM); el locale debe registrarse en esa misma instancia
 import 'moment/dist/locale/es';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
-import { citasAPI, personasAPI, medicosAPI, sedesAPI } from '../../service/api';
+import { citasAPI, medicosAPI, sedesAPI } from '../../service/api';
 import { notifyClick } from '../../lib/progressTracker';
 import CitaModal from './CitaModal';
 import './CitasCalendar.css';
@@ -18,7 +18,6 @@ const CitasCalendar = () => {
   const [showModal, setShowModal] = useState(false);
   const [selectedCita, setSelectedCita] = useState(null);
   const [medicos, setMedicos] = useState([]);
-  const [pacientes, setPacientes] = useState([]);
   const [sedes, setSedes] = useState([]);
   const [currentView, setCurrentView] = useState('month');
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -59,21 +58,16 @@ const CitasCalendar = () => {
     }
   }, []);
 
-  // Cargar médicos y pacientes
+  // Cargar médicos y sedes (el paciente se busca por documento en el modal)
   const loadData = useCallback(async () => {
     try {
-      const [medicosRes, personasRes, sedesRes] = await Promise.all([
+      const [medicosRes, sedesRes] = await Promise.all([
         medicosAPI.getAll(),
-        personasAPI.getTodos(), // todas las páginas: el selector solo mostraba 20 pacientes
         sedesAPI.getAll({ activas: 'true' })
       ]);
 
       if (medicosRes.data.success) {
         setMedicos(medicosRes.data.data);
-      }
-
-      if (personasRes.data.success) {
-        setPacientes(personasRes.data.data);
       }
 
       if (sedesRes.data.success) {
@@ -304,7 +298,6 @@ const CitasCalendar = () => {
         <CitaModal
           cita={selectedCita}
           medicos={medicos}
-          pacientes={pacientes}
           sedes={sedes}
           onSave={handleSaveCita}
           onDelete={handleDeleteCita}

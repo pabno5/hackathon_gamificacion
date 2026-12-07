@@ -5,9 +5,9 @@ import { motion, AnimatePresence } from "motion/react";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Button } from "../ui/button";
+import AgendarCita from "./AgendarCita";
 import { Progress } from "../ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import { useAuth } from "../../lib/authContext";
 import { notifyClick } from "../../lib/progressTracker";
 import { personasAPI } from "../../service/api";
 
@@ -17,27 +17,33 @@ import { personasAPI } from "../../service/api";
  * navbars fijos por-vista eliminados (shell = PortalLayout).
  *
  * Pasos: tipo → (cedula | formulario).
- * - Formulario OK: médico/admin siguen a /portal/historias con prefill
- *   (comportamiento del monolito); recepcionista termina aquí (HC-01 es de
- *   médicos — el backend igual lo rechazaría).
- * - Cédula encontrada: médico/admin van a ver la historia; recepcionista
- *   recibe confirmación del paciente.
+ * - Formulario OK o cédula encontrada: paso "agendar" (AgendarCita) con
+ *   fechas y horarios disponibles reales para ese paciente.
+ * La historia clínica la gestiona la clínica en su propio sistema.
  *
  * La barra inferior es el progreso DEL PROCESO (updateProgress local); la
  * gamificación vive en el header del PortalLayout. En el monolito ambos
  * compartían estado y se pisaban.
  */
-type Paso = "tipo" | "cedula" | "formulario";
+type Paso = "tipo" | "cedula" | "formulario" | "agendar";
 
 export default function CitasFlow() {
   const navigate = useNavigate();
-  const { rol } = useAuth();
-  const puedeHistoria = rol === "medico" || rol === "admin";
 
   const [paso, setPaso] = useState<Paso>("tipo");
   const [progress, setProgress] = useState(0);
   const [progressMessage, setProgressMessage] = useState("Iniciando proceso de agendamiento");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Paciente que ya tiene la cédula escrita en el formulario de registro
+  const [docDuplicado, setDocDuplicado] = useState<any>(null);
+  // Paciente con el que se pasa al paso de horarios disponibles
+  const [pacienteAgendar, setPacienteAgendar] = useState<any>(null);
+  const irAAgendar = (p: any) => {
+    setPacienteAgendar(p);
+    setProgress(0);
+    setPaso("agendar");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const [submitProgress] = useState(0);
   const [existingUserCedula, setExistingUserCedula] = useState("");
 
@@ -100,13 +106,7 @@ export default function CitasFlow() {
         // Gamificación: buscar paciente por documento (R-02)
         try { notifyClick("R-02"); } catch { /* noop */ }
 
-        if (puedeHistoria) {
-          // Ficha real del paciente (historias + citas), no la demo
-          navigate("/portal/historias", { state: { paso: "paciente", documento: existingUserCedula.trim() } });
-        } else {
-          toast.info("Paciente verificado en el sistema.");
-          setPaso("tipo");
-        }
+        irAAgendar(usuario);
       } else {
         toast.error("No se encontró ningún usuario con ese número de cédula");
       }
@@ -121,6 +121,17 @@ export default function CitasFlow() {
     }
   };
 
+  const verificarDocumento = async () => {
+    const doc = citasFormData.numero_documento.trim();
+    if (doc.length < 5) return;
+    try {
+      const { data } = await personasAPI.getByDocumento(doc);
+      setDocDuplicado(data?.data ?? null);
+    } catch {
+      setDocDuplicado(null); // 404 = libre; otros errores los valida el envío
+    }
+  };
+
   const handleCitasSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -130,19 +141,25 @@ export default function CitasFlow() {
 
       // Paso 1: Buscar o crear el paciente
       let pacienteId;
+      let paciente;
 
       try {
-        const pacienteResponse = await personasAPI.getByDocumento(citasFormData.numero_documento);
+        const pacienteResponse = await personasAPI.getByDocumento(citasFormData.numero_documento.trim());
         if (pacienteResponse.data.success && pacienteResponse.data.data) {
-          pacienteId = pacienteResponse.data.data.id_persona;
-          toast.info("Paciente encontrado en el sistema");
+          // La cédula ya está registrada: no se crea ni se reutiliza a ciegas
+          const existente = pacienteResponse.data.data;
+          setDocDuplicado(existente);
+          toast.dismiss();
+          toast.error(`Ya existe un paciente con la cédula ${existente.numero_documento}: ${existente.nombres} ${existente.apellidos}.`);
+          setIsSubmitting(false);
+          return;
         }
       } catch (err: any) {
         if (err.response?.status === 404) {
           toast.loading("Creando nuevo paciente...");
           const nuevoPaciente = await personasAPI.create({
             tipo_documento: citasFormData.tipo_documento,
-            numero_documento: citasFormData.numero_documento,
+            numero_documento: citasFormData.numero_documento.trim(),
             nombres: citasFormData.nombres,
             apellidos: citasFormData.apellidos,
             fecha_nacimiento: citasFormData.fecha_nacimiento,
@@ -152,7 +169,8 @@ export default function CitasFlow() {
             correo: citasFormData.correoPaciente,
           });
           if (nuevoPaciente.data.success && nuevoPaciente.data.data) {
-            pacienteId = nuevoPaciente.data.data.id_persona;
+            paciente = nuevoPaciente.data.data;
+            pacienteId = paciente.id_persona;
             toast.success("Paciente creado exitosamente");
             // Gamificación: registrar paciente nuevo (R-03)
             try { notifyClick("R-03"); } catch { /* noop */ }
@@ -170,31 +188,18 @@ export default function CitasFlow() {
       toast.dismiss();
       setIsSubmitting(false);
 
-      if (puedeHistoria) {
-        toast.success("Datos guardados correctamente. Ahora completa la historia clínica del paciente.");
-        updateProgress(10, "Paciente registrado. Completando historia clínica...");
-        navigate("/portal/historias", {
-          state: {
-            paso: "formulario",
-            prefill: {
-              nombreCompleto: `${citasFormData.nombres} ${citasFormData.apellidos}`,
-              documentoIdentidad: citasFormData.numero_documento,
-              telefono: citasFormData.telefono,
-              fechaNacimiento: citasFormData.fecha_nacimiento,
-              direccion: citasFormData.direccion,
-            },
-          },
-        });
-      } else {
-        toast.success("Paciente registrado correctamente en el sistema.");
-        updateProgress(100 - progress, "Paciente registrado exitosamente");
-        setTimeout(() => navigate("/portal/inicio"), 1500);
-      }
+      toast.success("Paciente registrado. Ahora agenda su cita.");
+      updateProgress(100 - progress, "Paciente registrado exitosamente");
+      irAAgendar(paciente);
     } catch (error: any) {
       toast.dismiss();
       setIsSubmitting(false);
       console.error("Error al guardar datos del paciente:", error);
-      toast.error(error.response?.data?.message || "Error al guardar los datos del paciente. Por favor intenta de nuevo.");
+      toast.error(
+        error.response?.data?.error?.message ||
+          error.response?.data?.message ||
+          "Error al guardar los datos del paciente. Por favor intenta de nuevo."
+      );
     }
   };
 
@@ -226,6 +231,10 @@ export default function CitasFlow() {
   return (
     <div className="relative">
       <AnimatePresence mode="wait">
+        {paso === "agendar" && pacienteAgendar && (
+          <AgendarCita key="agendar" paciente={pacienteAgendar} onVolver={() => setPaso("tipo")} />
+        )}
+
         {paso === "tipo" && (
           <motion.div
             key="userTypeSelection"
@@ -436,9 +445,29 @@ export default function CitasFlow() {
                     placeholder="Ingresa el número de documento"
                     className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl"
                     value={citasFormData.numero_documento}
-                    onChange={(e) => setCitasFormData({ ...citasFormData, numero_documento: e.target.value })}
+                    onChange={(e) => {
+                      setCitasFormData({ ...citasFormData, numero_documento: e.target.value });
+                      setDocDuplicado(null);
+                    }}
+                    onBlur={verificarDocumento}
+                    aria-invalid={!!docDuplicado}
                     required
                   />
+                  {docDuplicado && (
+                    <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                      <span>
+                        Ya existe un paciente con esta cédula: <strong>{docDuplicado.nombres} {docDuplicado.apellidos}</strong>.
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="rounded-full text-xs border-red-300 text-red-700 hover:bg-red-100 shrink-0"
+                        onClick={() => irAAgendar(docDuplicado)}
+                      >
+                        Agendarle una cita
+                      </Button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Correo electrónico */}
@@ -582,7 +611,7 @@ export default function CitasFlow() {
                 <Button
                   type="submit"
                   data-progress-id="citas-submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !!docDuplicado}
                   className="w-full h-14 bg-gradient-to-r from-[#01EDDF] to-[#03D4D9] hover:from-[#03D4D9] hover:to-[#01EDDF] text-white rounded-xl transition-all duration-300 shadow-lg hover:shadow-xl disabled:opacity-50"
                 >
                   {isSubmitting ? "Enviando..." : "Enviar"}

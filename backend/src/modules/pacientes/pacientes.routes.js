@@ -23,7 +23,7 @@ function buildRouter(controller) {
 
   router.post(
     '/',
-    requireRol('recepcionista', 'admin'),
+    requireRol('recepcionista', 'admin', 'medico'), // el médico registra pacientes al agendar
     validate(schema.crear),
     controller.crear
   );

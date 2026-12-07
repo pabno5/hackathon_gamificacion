@@ -6,7 +6,7 @@
 -- ROLES
 INSERT INTO roles (nombre, descripcion) VALUES
     ('admin',         'Acceso total al sistema'),
-    ('medico',        'Gestión de historia clínica y agenda propia'),
+    ('medico',        'Consulta de agenda propia'),
     ('recepcionista', 'Registro de pacientes y agendamiento de citas')
 ON CONFLICT (nombre) DO NOTHING;
 
@@ -20,15 +20,9 @@ INSERT INTO gamificacion_features (codigo, nombre, descripcion, rol, orden) VALU
     ('R-05', 'Agendar cita callcenter',     'Crear cita en modo telefónico',               'recepcionista', 5),
     ('R-06', 'Ver calendario de citas',     'Navegar vista de calendario',                 'recepcionista', 6),
     ('R-07', 'Cancelar cita',               'Ejecutar cancelación con motivo',             'recepcionista', 7),
-    ('R-08', 'Consultar historia clínica',  'Ver datos básicos de historia del paciente',  'recepcionista', 8),
     -- Médico
     ('M-01', 'Dashboard principal',         'Visitar panel de inicio',                     'medico', 1),
     ('M-02', 'Ver agenda del día',          'Revisar citas programadas del día',           'medico', 2),
-    ('M-03', 'Acceder a historia clínica',  'Abrir historia de un paciente',               'medico', 3),
-    ('M-04', 'Crear historia clínica',      'Completar formulario clínico completo',       'medico', 4),
-    ('M-05', 'Registrar diagnóstico',       'Completar diagnóstico y plan de manejo',      'medico', 5),
-    ('M-06', 'Ver historial de citas',      'Consultar citas previas del paciente',        'medico', 6),
-    ('M-07', 'Exportar historia PDF',       'Generar y descargar historia clínica en PDF', 'medico', 7),
     -- Admin
     ('A-01', 'Dashboard principal',         'Visitar panel de inicio',                     'admin', 1),
     ('A-02', 'Dashboard gamificación',      'Revisar progreso de onboarding de empleados', 'admin', 2),

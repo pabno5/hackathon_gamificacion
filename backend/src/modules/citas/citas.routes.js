@@ -21,23 +21,23 @@ function buildRouter(controller) {
   // Obtener una
   router.get('/:id', controller.obtenerPorId);
 
-  // Crear: recepcionista y admin
+  // Crear: recepcionista, admin y médico (el médico agenda sin recepción)
   router.post(
     '/',
-    requireRol('recepcionista', 'admin'),
+    requireRol('recepcionista', 'admin', 'medico'),
     validate(schema.crear),
     controller.crear
   );
 
-  // Editar: recepcionista y admin
+  // Editar: recepcionista, admin y médico
   router.put(
     '/:id',
-    requireRol('recepcionista', 'admin'),
+    requireRol('recepcionista', 'admin', 'medico'),
     validate(schema.actualizar),
     controller.actualizar
   );
 
-  // Cancelar: recepcionista y admin (médico cancela vía actualizar)
+  // Cancelar: recepcionista, admin y médico
   router.post(
     '/:id/cancelar',
     requireRol('recepcionista', 'admin', 'medico'),

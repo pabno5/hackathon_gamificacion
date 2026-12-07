@@ -208,15 +208,6 @@ export const rolesAPI = {
   ] } }),
 };
 
-// ============ HISTORIAS CLÍNICAS (v1) ============
-export const historiasClinicasAPI = {
-  create: (data) => apiV1.post('/historias-clinicas', data),
-  getByPaciente: (id_paciente) => apiV1.get(`/historias-clinicas/paciente/${id_paciente}`),
-  getById: (id) => apiV1.get(`/historias-clinicas/${id}`),
-  update: (id, data) => apiV1.put(`/historias-clinicas/${id}`, data),
-  exportPdf: (id) => apiV1.get(`/historias-clinicas/${id}/pdf`, { responseType: 'blob' }),
-};
-
 // ============ GAMIFICACIÓN (v1) ============
 export const gamificacionAPI = {
   tour: () => apiV1.get('/gamificacion/tour'),

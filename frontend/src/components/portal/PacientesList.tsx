@@ -2,22 +2,18 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "../ui/button";
-import { useAuth } from "../../lib/authContext";
 import { notifyClick } from "../../lib/progressTracker";
 import useFeatureVisit from "../../lib/useFeatureVisit";
 import { personasAPI } from "../../service/api";
 
 /**
  * Gestión de pacientes (PAC-05 / slice de FT-01) — lista paginada + búsqueda.
- * Recepción y admin. Médico/admin pueden saltar a la ficha de historias.
+ * Recepción y admin. La historia clínica vive en el sistema de la clínica.
  */
 const LIMIT = 10;
 
 export default function PacientesList() {
   const navigate = useNavigate();
-  const { rol } = useAuth();
-  // Todos los roles del portal pueden ver historias (recepción en solo lectura).
-  const puedeHistorias = rol === "medico" || rol === "admin" || rol === "recepcionista";
 
   // Buscar paciente = R-02 (visitar la vista de búsqueda)
   useFeatureVisit("R-02");
@@ -99,7 +95,6 @@ export default function PacientesList() {
                   <th className="px-6 py-4">Documento</th>
                   <th className="px-6 py-4">Teléfono</th>
                   <th className="px-6 py-4">Correo</th>
-                  {puedeHistorias && <th className="px-6 py-4 text-right">Acciones</th>}
                 </tr>
               </thead>
               <tbody>
@@ -109,17 +104,6 @@ export default function PacientesList() {
                     <td className="px-6 py-4 text-gray-600">{p.tipo_documento} {p.numero_documento}</td>
                     <td className="px-6 py-4 text-gray-600">{p.telefono || "—"}</td>
                     <td className="px-6 py-4 text-gray-600">{p.correo || "—"}</td>
-                    {puedeHistorias && (
-                      <td className="px-6 py-4 text-right">
-                        <Button
-                          variant="outline"
-                          className="text-[#03D4D9] border-[#03D4D9] hover:bg-[#03D4D9] hover:text-white rounded-full text-xs px-4 py-1.5"
-                          onClick={() => navigate("/portal/historias", { state: { paso: "paciente", documento: p.numero_documento } })}
-                        >
-                          Ver historias
-                        </Button>
-                      </td>
-                    )}
                   </tr>
                 ))}
               </tbody>

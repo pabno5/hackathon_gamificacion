@@ -31,9 +31,8 @@ export default function PortalInicio() {
   // Visitar el panel de inicio = feature R-01/M-01/A-01
   useFeatureVisit(rol ? INICIO_FEATURE[rol] : null);
 
-  // Card "Citas" navega a /portal/citas (recepción+admin); médico no pasa
-  // ese guard, así que no se le muestra.
-  const muestraCitas = rol === "recepcionista" || rol === "admin";
+  // Card "Citas" navega a /portal/citas: buscar o registrar paciente y agendar.
+  const muestraCitas = rol === "recepcionista" || rol === "admin" || rol === "medico";
 
   // Registrar las opciones para el tracker (comportamiento del monolito)
   useEffect(() => {

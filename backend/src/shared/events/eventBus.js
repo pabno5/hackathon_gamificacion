@@ -10,7 +10,6 @@
  *
  * Convención de eventos:
  *   - 'cita.created' / 'cita.updated' / 'cita.cancelada'
- *   - 'historia.created' / 'historia.updated'
  *   - 'paciente.created' / 'paciente.updated' / 'paciente.deleted'
  *   - 'empleado.created' / 'empleado.desactivado'
  *   - 'tour.completado'

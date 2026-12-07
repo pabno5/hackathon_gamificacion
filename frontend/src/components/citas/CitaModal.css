@@ -323,3 +323,71 @@
   }
 }
 
+
+/* Búsqueda de paciente por documento */
+.paciente-busqueda {
+  display: flex;
+  gap: 8px;
+}
+
+.paciente-busqueda input {
+  flex: 1;
+  min-width: 0;
+}
+
+.paciente-busqueda button {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 6px;
+  background-color: #03D4D9;
+  white-space: nowrap;
+}
+
+.paciente-busqueda button:hover:not(:disabled) {
+  background-color: #02b8bd;
+}
+
+.paciente-busqueda button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.paciente-seleccionado,
+.paciente-no-encontrado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+}
+
+.paciente-seleccionado {
+  border: 1px solid #03D4D9;
+  background-color: #f0fdfd;
+}
+
+.paciente-seleccionado div {
+  display: flex;
+  flex-direction: column;
+}
+
+.paciente-seleccionado small {
+  color: #6c757d;
+}
+
+.paciente-no-encontrado {
+  margin-top: 8px;
+  background-color: #fff8e1;
+  color: #8a6d00;
+  font-size: 14px;
+}
+
+.paciente-seleccionado button,
+.paciente-no-encontrado button {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}

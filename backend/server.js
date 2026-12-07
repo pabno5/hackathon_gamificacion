@@ -10,7 +10,6 @@ dotenv.config();
 // Módulos
 const createAuthRouter = require('./src/modules/auth/auth.routes');
 const createPacientesModule = require('./src/modules/pacientes');
-const createHistoriasModule = require('./src/modules/historias-clinicas');
 const createEspecialidadesModule = require('./src/modules/especialidades');
 const createSedesModule = require('./src/modules/sedes');
 const createMedicosModule = require('./src/modules/medicos');
@@ -53,8 +52,8 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
 
-// 3. Body parsing. 1 MB alcanza para cualquier JSON de la app (una historia
-// clínica completa pesa pocos KB); los PDF del chatbot entran por multer, que
+// 3. Body parsing. 1 MB alcanza para cualquier JSON de la app (un paciente
+// o una cita pesan pocos KB); los PDF del chatbot entran por multer, que
 // tiene su propio límite. Un tope bajo evita agotar memoria con peticiones enormes.
 app.use(bodyParser.json({ limit: '1mb' }));
 app.use(bodyParser.urlencoded({ extended: true, limit: '1mb' }));
@@ -83,7 +82,6 @@ app.get('/test-connection', async (_req, res) => {
 // 5. Routes — /api/v1
 app.use('/api/v1/auth', createAuthRouter());
 app.use('/api/v1/pacientes', createPacientesModule());
-app.use('/api/v1/historias-clinicas', createHistoriasModule());
 app.use('/api/v1/especialidades', createEspecialidadesModule());
 app.use('/api/v1/sedes', createSedesModule());
 app.use('/api/v1/medicos', createMedicosModule());
