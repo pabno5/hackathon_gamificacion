@@ -84,6 +84,7 @@ export default function AdminDashboardPage() {
 
   // Realtime: cualquier cambio en gamificacion_progreso recarga
   useEffect(() => {
+    if (!supabase) return;
     const channel = supabase
       .channel("gamificacion-resumen")
       .on(
