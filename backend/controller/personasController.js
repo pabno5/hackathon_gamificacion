@@ -1,18 +1,19 @@
 const { query, transaction } = require('../config/dataconnect');
+const { buscarPacientePorDocumento, normalizarNumero, TIPOS_DOCUMENTO } = require('../services/pacientesProvider');
 
 // Crear una persona
 const createPersona = async (req, res) => {
   try {
-    const { 
-      tipo_documento, 
-      numero_documento, 
-      nombres, 
+    const {
+      tipo_documento,
+      nombres,
       apellidos, 
       fecha_nacimiento,
       telefono, 
       correo, 
       direccion 
     } = req.body;
+    const numero_documento = normalizarNumero(req.body.numero_documento);
 
     // Validar campos requeridos
     if (!tipo_documento || !numero_documento || !nombres || !apellidos) {
@@ -23,18 +24,17 @@ const createPersona = async (req, res) => {
     }
 
     // Validar tipo de documento
-    const tiposValidos = ['CC', 'TI', 'CE', 'PAS', 'NIT'];
-    if (!tiposValidos.includes(tipo_documento)) {
+    if (!TIPOS_DOCUMENTO.includes(tipo_documento)) {
       return res.status(400).json({
         success: false,
-        message: `El tipo_documento debe ser uno de: ${tiposValidos.join(', ')}`
+        message: `El tipo_documento debe ser uno de: ${TIPOS_DOCUMENTO.join(', ')}`
       });
     }
 
-    // Verificar si el numero_documento ya existe
+    // Verificar si el documento (tipo + número) ya existe
     const checkDoc = await query(
-      'SELECT id_persona FROM personas WHERE numero_documento = $1',
-      [numero_documento]
+      'SELECT id_persona FROM personas WHERE tipo_documento = $1 AND numero_documento = $2',
+      [tipo_documento, numero_documento]
     );
 
     if (checkDoc.rows.length > 0) {
@@ -222,10 +222,10 @@ const updatePersona = async (req, res) => {
     }
 
     // Si se actualiza el numero_documento, verificar que no esté en uso
-    if (updates.numero_documento && updates.numero_documento !== personaActual.numero_documento) {
+    if (updates.numero_documento || updates.tipo_documento) {
       const checkDoc = await query(
-        'SELECT id_persona FROM personas WHERE numero_documento = $1 AND id_persona != $2',
-        [updates.numero_documento, id]
+        'SELECT id_persona FROM personas WHERE tipo_documento = $1 AND numero_documento = $2 AND id_persona != $3',
+        [updates.tipo_documento || personaActual.tipo_documento, updates.numero_documento || personaActual.numero_documento, id]
       );
 
       if (checkDoc.rows.length > 0) {
@@ -328,28 +328,47 @@ const deletePersona = async (req, res) => {
   }
 };
 
-// Buscar persona por documento
+// Registra quién consultó qué documento. Nunca bloquea la consulta si falla.
+const auditarConsulta = (req, tipo, numero, paciente, fuente) => query(
+  `INSERT INTO audit_log (tabla_afectada, accion, id_registro, datos_nuevos, id_empleado, ip_address, user_agent)
+   VALUES ('personas', 'SELECT', $1, $2, (SELECT id_empleado FROM empleados WHERE auth_uid = $3 LIMIT 1), $4, $5)`,
+  [
+    paciente?.id_persona || null,
+    { tipo_documento: tipo, numero_documento: numero, encontrado: !!paciente, fuente, uid: req.user?.uid },
+    req.user?.uid || null,
+    req.ip?.slice(0, 45) || null,
+    req.get('user-agent')?.slice(0, 500) || null
+  ]
+).catch((error) => console.warn('No se pudo auditar la consulta de paciente:', error.message));
+
+// Buscar paciente por tipo y número de documento (vía proveedor de pacientes)
 const getPersonaByDocumento = async (req, res) => {
   try {
-    const { numero_documento } = req.params;
+    const { tipo_documento, numero_documento } = req.params;
 
-    const result = await query(
-      'SELECT * FROM personas WHERE numero_documento = $1',
-      [numero_documento]
-    );
+    if (!TIPOS_DOCUMENTO.includes(tipo_documento)) {
+      return res.status(400).json({
+        success: false,
+        message: `El tipo_documento debe ser uno de: ${TIPOS_DOCUMENTO.join(', ')}`
+      });
+    }
 
-    console.log(result);
+    const { paciente, fuente, aviso } = await buscarPacientePorDocumento(tipo_documento, numero_documento);
+    await auditarConsulta(req, tipo_documento, numero_documento, paciente, fuente);
 
-    if (result.rows.length === 0) {
+    if (!paciente) {
       return res.status(404).json({
         success: false,
-        message: 'Persona no encontrada'
+        message: 'Persona no encontrada',
+        aviso
       });
     }
 
     res.json({
       success: true,
-      data: result.rows[0]
+      data: paciente,
+      fuente,
+      aviso
     });
   } catch (error) {
     console.error('Error al buscar persona por documento:', error);

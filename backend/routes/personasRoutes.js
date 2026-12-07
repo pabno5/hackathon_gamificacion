@@ -9,23 +9,20 @@ const {
   getPersonaByDocumento,
   getPersonaByUID
 } = require('../controller/personasController');
-const { verifyToken, verifyAdminOrEmployee } = require('../utils/authMiddleware');
+const { verifyToken, verifyAdmin, verifyAdminOrEmployee } = require('../utils/authMiddleware');
 
-// TEMPORALMENTE DESHABILITADO PARA TESTING
-// TODO: Habilitar autenticación en producción
-// router.use(verifyToken);
+// Todas las rutas requieren sesión
+router.use(verifyToken);
 
 // Rutas específicas (deben ir antes de las rutas con parámetros)
-router.get('/documento/:numero_documento', getPersonaByDocumento);
-// Obtener persona del usuario autenticado
-router.get('/me', verifyToken, getPersonaByUID);
+router.get('/documento/:tipo_documento/:numero_documento', verifyAdminOrEmployee, getPersonaByDocumento);
+router.get('/me', getPersonaByUID);
 
 // CRUD de personas
-router.post('/', createPersona); // verifyAdminOrEmployee deshabilitado temporalmente
-router.get('/', getPersonas); // verifyAdminOrEmployee deshabilitado temporalmente
-router.get('/:id', getPersonaById);
-router.put('/:id', updatePersona); // verifyAdminOrEmployee deshabilitado temporalmente
-router.delete('/:id', deletePersona); // verifyAdminOrEmployee deshabilitado temporalmente
+router.post('/', verifyAdminOrEmployee, createPersona);
+router.get('/', verifyAdminOrEmployee, getPersonas);
+router.get('/:id', verifyAdminOrEmployee, getPersonaById);
+router.put('/:id', verifyAdminOrEmployee, updatePersona);
+router.delete('/:id', verifyAdmin, deletePersona);
 
 module.exports = router;
-

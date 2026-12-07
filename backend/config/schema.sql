@@ -6,14 +6,15 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE TABLE personas (
     id_persona UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tipo_documento VARCHAR(20) NOT NULL,  -- CC, TI, CE, PAS, etc.
-    numero_documento VARCHAR(30) UNIQUE NOT NULL,
+    numero_documento VARCHAR(30) NOT NULL,
     nombres VARCHAR(100) NOT NULL,
     apellidos VARCHAR(100) NOT NULL,
     fecha_nacimiento DATE,
     telefono VARCHAR(20),
     correo VARCHAR(150) UNIQUE,
     direccion VARCHAR(200),
-    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (tipo_documento, numero_documento)
 );
 
 -- ==========================================

@@ -92,8 +92,8 @@ const register = async (req, res) => {
 
     // Verificar que el numero_documento no exista ya
     const checkDoc = await query(
-      'SELECT id_persona FROM personas WHERE numero_documento = $1',
-      [numero_documento]
+      'SELECT id_persona FROM personas WHERE tipo_documento = $1 AND numero_documento = $2',
+      [tipo_documento, numero_documento]
     );
 
     if (checkDoc.rows.length > 0) {
