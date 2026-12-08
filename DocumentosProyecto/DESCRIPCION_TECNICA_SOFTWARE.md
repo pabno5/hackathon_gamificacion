@@ -1,0 +1,473 @@
+# Descripción Técnica del Software — Plataforma Cárdenas Visión
+
+**Grupo:** Boyacoding UX · **Cliente:** Cárdenas Visión
+**Versión:** 2 (borrador) · **Fecha:** 8 de diciembre de 2026
+**Estado del código descrito:** rama `Union`, commit `6178cb8f`. Corresponde a la integración de la rama `quitar-historia-clinica` (16 commits) sobre `Union`, hecha el 8 de diciembre de 2026.
+
+**Propósito:** describir cómo está construido el software, qué hace cada parte, cómo se configura y se opera, y qué falta para desplegarlo en el servidor propio de la clínica con Keycloak y PostgreSQL. Complementa el Documento Técnico (arquitectura y despliegue) y el Manual de Usuario.
+
+---
+
+## 1. Resumen
+
+| Aspecto | Descripción |
+|---|---|
+| Tipo | Aplicación web de tres partes: sitio público con chatbot, portal del personal y API |
+| Usuarios | Personal de la clínica (recepción, médico, administrador) y visitantes del sitio público |
+| Lenguajes | JavaScript (backend y frontend), TypeScript (frontend), Python (chatbot), SQL (base de datos) |
+| Base de datos | PostgreSQL |
+| Autenticación | **Keycloak** (OpenID Connect). Reemplaza a Supabase Auth |
+| Historia clínica | **Eliminada.** La clínica la gestiona en su propio sistema |
+| Despliegue previsto | Servidor propio de la clínica (plataforma, Keycloak y base de datos) y servicio externo (chatbot) |
+
+---
+
+## 2. Cambios de esta versión
+
+### 2.1 Qué se incorporó frente a `Union`
+
+| Cambio | Detalle |
+|---|---|
+| Autenticación con Keycloak | El backend inicia sesión, renueva y cierra sesiones con Keycloak, verifica los tokens con sus llaves públicas y crea los usuarios del personal con su API de administración. Se eliminó la dependencia de Supabase Auth en el backend |
+| Historia clínica eliminada | Se borraron el módulo de la API, la exportación a PDF, la pantalla del portal y la tabla (con una migración). Se desactivaron las 6 funciones de gamificación que dependían de ella |
+| El médico agenda citas | El médico puede crear, cambiar y cancelar citas, y registrar pacientes al agendar |
+| Agendamiento con horarios reales | Nueva pantalla de agendamiento: fecha → horario → especialista → confirmar, basada en la disponibilidad real de la agenda |
+| Documento único por tipo | Un número de documento puede repetirse con tipos distintos (por ejemplo, CC y TI) |
+| Supabase opcional en el frontend | Solo se usa para la actualización en tiempo real del panel de progreso. Sin sus variables, la aplicación funciona y el panel no se actualiza solo |
+| Keycloak para desarrollo | `keycloak/docker-compose.yml` y `keycloak/realm-cardenas.json` levantan un Keycloak local con el realm y los clientes |
+| Ajustes visuales | Correcciones de diseño en todas las pantallas del portal; el botón **Agendar** de la página pública baja a la sección del chat |
+| Documentos | Se agregaron a la carpeta `Documentos/` los checklists de pruebas y documentos de requerimientos (ver sección 12.1) |
+
+### 2.2 Commits que no llegaron a la versión final
+
+Cuatro commits del 7 de diciembre se hicieron sobre la versión antigua del código (anterior a la reestructuración en `backend/src/`). Al integrar `Union` en la rama, sus cambios quedaron en archivos que ya no existen, así que **no están en la versión final**:
+
+| Commit | Qué pretendía | Situación en la rama |
+|---|---|---|
+| `a69d7f43` | Proveedor genérico de pacientes por documento (`services/pacientesProvider.js`) | El archivo no existe. La migración de documento único, el README y una prueba lo mencionan |
+| `7e689c62` | Buscar paciente por tipo y número de documento en el frontend | La búsqueda sigue siendo solo por número |
+| `ebb6e9bf` | Mensajes emergentes en inicio y cierre de sesión, y al guardar pacientes y citas | Los mensajes no existen en el portal actual |
+| `7a76297b` | README con pacientes por documento y conexión con APIs externas | `backend/README.md` sigue describiendo Firebase |
+
+Estas funciones deben rehacerse sobre la estructura actual si se quieren conservar.
+
+---
+
+## 3. Componentes
+
+### 3.1 Estructura del repositorio
+
+| Carpeta | Contenido |
+|---|---|
+| `backend/` | API REST (Node.js + Express): módulos, servicios, integraciones, scripts, esquema y migraciones |
+| `frontend/` | Sitio público y portal del personal (React + TypeScript + Vite) |
+| `chatbot/` | Servicio del asistente virtual (Python + FastAPI) |
+| `keycloak/` | Configuración de Keycloak para desarrollo |
+| `Documentos/` | Checklists de pruebas y documentos de requerimientos (versionados en el repositorio) |
+| `DocumentosProyecto/` | Documentación del proyecto |
+
+### 3.2 Backend
+
+**Tecnologías (según `backend/package.json`):**
+
+| Paquete | Versión | Uso |
+|---|---|---|
+| express | ^5.1.0 | Servidor HTTP y rutas |
+| pg | ^8.11.3 | Conexión a PostgreSQL (pool único) |
+| jose | ^5.10.0 | Verificación de los tokens de Keycloak (JWKS) |
+| zod | ^4.4.3 | Validación de datos de entrada |
+| googleapis | ^164.1.0 | Google Calendar |
+| node-cron | ^4.2.1 | Sincronización programada con Google Calendar |
+| multer | ^2.0.2 | Recepción de archivos PDF para el chatbot |
+| helmet | ^8.2.0 | Cabeceras de seguridad |
+| express-rate-limit | ^8.5.2 | Límite de peticiones por IP |
+| cookie-parser, cors, body-parser, dotenv | — | Utilidades |
+
+Se retiraron `@supabase/supabase-js` y `pdfkit`.
+
+**Estructura (`backend/src/`):**
+
+| Carpeta | Responsabilidad |
+|---|---|
+| `modules/` | Un módulo por dominio: `auth`, `pacientes`, `especialidades`, `sedes`, `medicos`, `empleados`, `citas`, `agenda`, `gamificacion`, `audit`, `chatbot-docs` |
+| `infrastructure/` | Pool de base de datos, cliente de Keycloak, Google Calendar, listeners de eventos y cron de sincronización |
+| `shared/` | Errores, middlewares (autenticación, roles, validación, API key, límites), respuestas, paginación, bus de eventos y utilidades de fecha y orígenes |
+
+Patrón de cada módulo: **repositorio** (consultas SQL) → **servicio** (reglas de negocio) → **controlador** (HTTP) → **router** (rutas y middlewares). Las dependencias se conectan a mano en la función de cada módulo.
+
+**Bus de eventos.** Los servicios emiten eventos internos (`cita.created`, `cita.updated`, `cita.cancelada`, `empleado.created`, `empleado.desactivado`, `tour.completado`, `tour.reiniciado`). Los listeners hacen la sincronización con Google Calendar. Todo ocurre en el mismo proceso.
+
+### 3.3 Cliente de Keycloak (`infrastructure/keycloak.js`)
+
+| Función | Qué hace |
+|---|---|
+| `login` | Pide los tokens a Keycloak con el correo y la contraseña (flujo *password grant*) |
+| `refrescar` | Renueva el token de acceso con el token de renovación |
+| `logout` | Cierra la sesión en Keycloak e invalida el token de renovación |
+| `verificarToken` | Verifica firma, expiración y emisor con las llaves públicas de Keycloak, y que el token sea del cliente del portal |
+| `crearUsuario`, `eliminarUsuario` | Altas y bajas de usuarios con la cuenta de servicio de administración |
+| `enviarCorreoReset` | Pide a Keycloak que envíe el correo de "actualizar contraseña". El enlace dura una hora y requiere SMTP configurado en el realm |
+
+**Clientes del realm `Cardenas`:**
+
+| Cliente | Tipo | Uso |
+|---|---|---|
+| `cardenas-app` | Público, con *password grant* habilitado | Inicio de sesión del portal (a través del backend) |
+| `cardenas-admin` | Confidencial, con cuenta de servicio (roles `manage-users` y `view-users`) | Gestión de usuarios desde el backend |
+
+### 3.4 Frontend
+
+**Tecnologías (según `frontend/package.json`):**
+
+| Paquete | Versión | Uso |
+|---|---|---|
+| react, react-dom | ^18.3.1 | Interfaz |
+| react-router-dom | ^7.9.5 | Rutas, incluidas las protegidas por rol |
+| vite, tailwindcss | ^6.4.6, ^4.1.3 | Compilación, servidor de desarrollo y estilos |
+| axios | ^1.13.1 | Cliente de la API, con interceptores de token y de errores |
+| @supabase/supabase-js | ^2.108.0 | Solo actualización en tiempo real del panel de progreso (opcional) |
+| react-big-calendar, moment | ^1.19.4 | Calendario de citas |
+| driver.js | ^1.4.0 | Guía de bienvenida (tour) |
+| sonner | ^2.0.3 | Mensajes emergentes |
+| recharts, react-hook-form, radix-ui | varias | Gráficos, formularios y componentes de interfaz |
+
+**Sesión.** `service/user.service.js` inicia sesión contra `POST /api/v1/auth/login`, guarda el token de acceso y el de renovación en `localStorage`, renueva el token 30 segundos antes de que venza y avisa los cambios de sesión al contexto de autenticación.
+
+**Rutas principales:**
+
+| Ruta | Acceso | Pantalla |
+|---|---|---|
+| `/` | Público | Página de la clínica, con chatbot |
+| `/login` | Público | Ingreso al portal y solicitud de recuperación de contraseña |
+| `/portal/inicio` | Cualquier rol autenticado | Panel de inicio |
+| `/portal/dashboard` | Administrador | Progreso de gamificación y documentos del chatbot |
+| `/portal/agenda` | Cualquier rol autenticado | Calendario de citas |
+| `/portal/citas` | Recepcionista, médico, administrador | Identificación del paciente y agendamiento con horarios reales |
+| `/portal/pacientes` | Recepcionista, administrador | Búsqueda y datos de los pacientes |
+| `/portal/admin` | Administrador | Empleados, especialidades, sedes, médicos, turnos, reportes y auditoría |
+
+Se eliminaron `/portal/historias` y `/reset-password`. La nueva contraseña se define en la página de Keycloak, que al terminar vuelve a `/login`.
+
+Las rutas protegidas comprueban el rol en el cliente solo para mostrar la pantalla. **La autorización real está en la API**, que vuelve a validar el rol en cada petición.
+
+### 3.5 Chatbot (servicio externo)
+
+Sin cambios en esta versión.
+
+| Elemento | Descripción |
+|---|---|
+| Archivo principal | `chatbot/busqueda_pdf.py` (FastAPI) |
+| Documentos | PDF en `chatbot/documentos/`. Al subir uno, se extrae el texto, se divide en fragmentos y se resume cada fragmento con el modelo de lenguaje |
+| Búsqueda | Embeddings con `all-MiniLM-L6-v2` (sentence-transformers) e índice FAISS en memoria |
+| Respuesta | Modelo `llama-3.3-70b-versatile` en Groq. Alternativa local con Ollama (`LLM_PROVIDER=ollama`) |
+| Almacenamiento | SQLite (`documentos.db`): caché de fragmentos y resúmenes |
+| Endpoints públicos | `POST /buscar` (consulta), `GET /` (estado) |
+| Endpoints de administración | `GET`, `POST` y `DELETE /admin/documentos`, con el encabezado `X-Internal-Secret`; solo los llama la API |
+
+---
+
+## 4. Base de datos
+
+### 4.1 Tablas
+
+**Personal y catálogos**
+
+| Tabla | Contenido |
+|---|---|
+| `personas` | Datos de empleados y pacientes. El documento es único por **tipo y número** |
+| `roles` | `admin`, `medico`, `recepcionista` |
+| `empleados` | Vínculo de una persona con su usuario de Keycloak (`auth_uid` guarda el `sub` del token), su rol, su estado y si debe completar el tour |
+| `medicos` | Médico vinculado a un empleado, con número de licencia y horario de almuerzo |
+| `especialidades`, `medico_especialidad` | Especialidades y su relación con los médicos |
+| `sedes`, `medico_sede` | Sedes (con su calendario de Google) y los médicos que atienden en cada una |
+
+**Agenda**
+
+| Tabla | Contenido |
+|---|---|
+| `citas` | Paciente, médico, sede, especialidad, fecha, hora de inicio y fin, motivo, estado, canal, motivo de cancelación e identificador del evento en Google Calendar |
+| `configuracion_agenda` | Una sola fila: hora de inicio y fin de la jornada, duración del turno |
+| `bloqueos_agenda` | Espacios en que un médico no atiende |
+
+**Gamificación**
+
+| Tabla | Contenido |
+|---|---|
+| `gamificacion_features` | 16 funciones activas: 7 de recepción, 2 de médico y 7 de administrador. Las 6 que dependían de la historia clínica (R-08, M-03 a M-07) están desactivadas |
+| `gamificacion_progreso` | Qué funciones usó cada empleado y cuándo |
+| `gamificacion_sesiones_tour` | Cada recorrido de bienvenida: quién lo activó, si se completó y cuándo |
+
+**Auditoría**
+
+| Tabla | Contenido |
+|---|---|
+| `audit_log` | Cambios en `personas`, `citas` y `empleados`: tabla, acción, datos anteriores y nuevos, empleado que lo hizo. La acción admite también `SELECT`, para auditar consultas de pacientes |
+
+**Tablas eliminadas o sin uso**
+
+| Tabla | Situación |
+|---|---|
+| `historias_clinicas` | Eliminada por la migración `2026-12-07_quitar_historias_clinicas.sql` |
+| `documentos` | Sigue en el esquema, pero ningún código la usa. Se recomienda eliminarla |
+
+### 4.2 Tipos, vistas y disparadores
+
+- **Tipo `estado_cita`:** pendiente, confirmada, en_atencion, completada, cancelada, no_asistio.
+- **Tipo `canal_cita`:** presencial, telefonico.
+- **Vistas:** `v_gamificacion_resumen` (avance por empleado) y `v_disponibilidad_medicos`.
+- **Disparadores:** actualización automática de `updated_at`; registro en `audit_log`; creación automática del progreso de gamificación al crear un empleado.
+- **Restricciones:** la hora de fin de una cita es posterior a la de inicio; una cita cancelada debe tener motivo; cada evento de Google Calendar corresponde a una sola cita.
+- **Borrado lógico:** personas y citas usan `deleted_at`. Las consultas lo filtran.
+
+### 4.3 Creación, migraciones y datos de partida
+
+| Archivo | Función |
+|---|---|
+| `backend/config/schema.sql` | Esquema completo: tablas, tipos, índices, disparadores, vistas y políticas |
+| `backend/config/seed.sql` | Roles, sede, especialidades y las 16 funciones de gamificación activas |
+| `backend/scripts/migration_agenda.sql` | Horarios, almuerzo y bloqueos |
+| `backend/scripts/migration_audit_actor.sql` | Registro del empleado que realiza cada cambio |
+| `backend/config/migrations/2026-12-07_documento_unico_por_tipo.sql` | Documento único por tipo y número; auditoría de consultas |
+| `backend/config/migrations/2026-12-07_gamificacion_sin_historias.sql` | Desactiva las funciones de historia clínica y borra su progreso |
+| `backend/config/migrations/2026-12-07_quitar_historias_clinicas.sql` | Elimina la tabla de historias clínicas. Exige un respaldo previo, que según el archivo se guarda fuera de git |
+| `backend/scripts/migrate.js` | Ejecuta el esquema y los datos de partida (`--reset` borra todo; usar con cuidado) |
+| `backend/scripts/create-admin.js` | Crea el primer administrador en Keycloak y su registro de empleado |
+
+**Las migraciones de diciembre se aplican a mano**, en el orden de su nombre, sobre una base existente. Una instalación nueva ya parte del esquema actualizado.
+
+---
+
+## 5. API REST
+
+Todas las rutas (salvo las indicadas) se montan bajo `/api/v1`. Todas las respuestas tienen la forma `{ "success": true, "data": ... }` o `{ "success": false, "error": { "code", "message" } }`. Las listas paginadas incluyen `meta` (total, página, límite y si hay más páginas). El límite por página es de 100.
+
+| Módulo | Método y ruta | Acceso | Función |
+|---|---|---|---|
+| Sistema | `GET /` | Público | Confirmación de que el servidor responde |
+| Sistema | `GET /test-connection` | Público | Estado de la base de datos (sin detalles técnicos) |
+| Sistema | `GET /api/v1/calendar/sync-stats` | Administrador | Estadísticas del sincronizador de Google Calendar |
+| auth | `POST /auth/login` | Público (límite estricto) | Inicio de sesión con Keycloak; devuelve los tokens y el perfil |
+| auth | `POST /auth/refresh` | Público (límite estricto) | Renueva el token de acceso |
+| auth | `POST /auth/logout` | Público | Cierra la sesión en Keycloak |
+| auth | `POST /auth/recuperar-password` | Público (límite estricto) | Keycloak envía el correo de cambio de contraseña |
+| auth | `GET /auth/profile`, `GET /auth/uid` | Autenticado | Perfil y vínculo del usuario |
+| auth | `POST /auth/tour-completado` | Autenticado | Marca el recorrido de bienvenida como terminado |
+| citas | `GET /citas`, `GET /citas/:id` | Autenticado | Consulta con filtros (paciente, médico, sede, estado, canal, fechas) |
+| citas | `POST /citas`, `PUT /citas/:id`, `POST /citas/:id/cancelar` | Recepción, médico, administrador | Crear, modificar y cancelar (valida choques; cancelar exige motivo) |
+| citas | `GET /citas/disponibilidad` | Autenticado | Médicos y sedes disponibles por especialidad |
+| agenda | `GET /agenda/config`, `PUT /agenda/config` | Lectura: autenticado. Cambio: administrador | Jornada y duración del turno |
+| agenda | `PUT /agenda/medicos/:id/almuerzo` | Administrador | Horario de almuerzo de un médico |
+| agenda | `GET`, `POST /agenda/bloqueos`, `DELETE /agenda/bloqueos/:id` | Lectura: autenticado. Cambio: administrador | Bloqueos de agenda |
+| agenda | `GET /agenda/disponibilidad` | Autenticado | Turnos libres por médico y día (hasta 14 días) |
+| pacientes | `GET /pacientes`, `GET /:id`, `GET /documento/:numero` | Autenticado | Consulta de pacientes |
+| pacientes | `POST /pacientes` | Recepción, médico, administrador | Registro de pacientes |
+| pacientes | `PUT /:id` | Recepción, administrador | Edición |
+| pacientes | `DELETE /:id` | Administrador | Borrado lógico |
+| especialidades, sedes | `GET`, `GET /:id`, `POST`, `PUT /:id` | Lectura: autenticado. Cambio: administrador | Catálogos |
+| medicos | `GET`, `GET /:id` | Autenticado | Consulta de médicos |
+| medicos | `POST /medicos` y asignación o retiro de especialidades y sedes | Administrador | Alta de médicos y sus asignaciones |
+| empleados | `GET`, `GET /:id`, `POST` | Administrador | Listado y alta (crea el usuario en Keycloak) |
+| empleados | `POST /:id/desactivar`, `/reactivar`, `/reiniciar-tour` | Administrador | Estado del empleado y recorrido de bienvenida |
+| gamificacion | `GET /tour`, `GET /mi-progreso`, `POST /visitar` | Autenticado | Pasos del recorrido, avance propio y registro de uso |
+| gamificacion | `GET /resumen` | Administrador | Avance de todos los empleados |
+| audit | `GET /audit` | Administrador | Consulta paginada de la auditoría, con filtros |
+| chatbot-docs | `GET`, `POST`, `DELETE /:archivo` | Administrador | Gestión de los PDF del chatbot |
+| callcenter | `POST /callcenter/citas` | API key (`X-API-Key`), sin usuario | Crea una cita telefónica (integración con n8n y el agente de voz) |
+
+Se eliminaron todas las rutas de `historias-clinicas`.
+
+**Respuestas de error relevantes:** 400 (datos inválidos), 401 (sin sesión o credencial incorrecta), 403 (rol sin permiso, empleado no vinculado o desactivado), 404 (no existe), 409 (documento repetido o choque de horario), 413 (cuerpo demasiado grande), 429 (límite de peticiones), 502 (servicio externo no disponible).
+
+---
+
+## 6. Reglas de negocio principales
+
+| Regla | Dónde se aplica |
+|---|---|
+| Un médico no puede tener dos citas activas que se solapen en la misma fecha | Al crear y al modificar citas, dentro de una transacción con candado por médico y fecha |
+| Una cita cancelada o "no asistió" no ocupa el turno | Consulta de choques y disponibilidad |
+| Cancelar exige motivo de al menos 3 caracteres | Servicio de citas (cualquier vía de cancelación) |
+| La hora de fin debe ser posterior a la de inicio | Validación de la API y restricción en la base de datos |
+| Una cita sin sede no se acepta | Estrategias de canal (presencial y telefónico) |
+| Los turnos ya pasados no se ofrecen; el turno en curso sí | Disponibilidad del día actual |
+| El médico puede agendar, cambiar y cancelar citas y registrar pacientes; no puede editar ni borrar pacientes | Middleware de roles |
+| Ningún administrador puede desactivarse a sí mismo | Servicio de empleados |
+| Un empleado desactivado o sin vínculo no puede iniciar sesión ni usar la API | Inicio de sesión y middleware de autenticación |
+| Solo el administrador da de alta empleados, médicos y catálogos | Middleware de roles |
+| El registro de auditoría guarda quién hizo cada cambio, salvo acciones del sistema | Disparadores y conexión por transacción |
+| Un usuario no puede marcar como visitada una función de otro rol | Servicio de gamificación |
+| Al completar el 100% de sus funciones, el recorrido se marca como completado | Servicio de gamificación |
+
+---
+
+## 7. Integraciones
+
+### 7.1 Keycloak
+
+- **Inicio de sesión:** el portal envía correo y contraseña al backend, que los presenta a Keycloak con el flujo *password grant* del cliente `cardenas-app`. El backend devuelve los tokens y el perfil del empleado.
+- **Verificación:** cada petición a la API verifica el token localmente con las llaves públicas de Keycloak (sin consultar a Keycloak cada vez) y comprueba que el empleado exista y esté activo.
+- **Alta de empleados:** el backend crea el usuario en Keycloak con la contraseña que define el administrador (no temporal) y luego el registro en la base de datos. Si el registro falla, borra el usuario de Keycloak.
+- **Recuperación de contraseña:** Keycloak envía el correo y aloja la página de cambio. Requiere SMTP en el realm.
+
+### 7.2 Google Calendar
+
+- Cada sede tiene su propio calendario. Las credenciales son una cuenta de servicio.
+- Al crear, modificar o cancelar una cita, se crea, actualiza o elimina el evento en el calendario de su sede.
+- Sincronización programada cada 15 minutos sobre los próximos 30 días: si un evento ya no existe en Google, la cita se marca como cancelada. Si Google no responde, la sede se omite; si faltan más de la mitad de los eventos de una sede, no se cancela nada y queda un aviso en el registro. Cada cancelación se confirma evento por evento.
+- Las citas creadas directamente en Google Calendar no entran a la plataforma.
+
+### 7.3 Integración de llamadas (n8n y agente de voz)
+
+`POST /api/v1/callcenter/citas` recibe la cita, autenticada con `X-API-Key`. Busca o crea al paciente y reutiliza las validaciones de la creación manual. Contrato completo: `DocumentosProyecto/INTEGRACION_CALLCENTER.md`. El agente de voz en sí no se entrega.
+
+### 7.4 Chatbot
+
+La API reenvía al chatbot la subida y eliminación de PDF, con el secreto interno. El sitio público consulta `POST /buscar` directamente.
+
+### 7.5 Notificaciones (WhatsApp y correo)
+
+**No implementadas.** No hay envíos de WhatsApp, SMS ni correo de avisos. El único correo que envía el sistema es el de recuperación de contraseña, a través de Keycloak.
+
+### 7.6 Sistema de historias clínicas de la clínica
+
+**No implementada.** El commit que preparaba un proveedor de pacientes por documento no llegó a la versión final (sección 2.2).
+
+---
+
+## 8. Estado de la migración a Keycloak y PostgreSQL
+
+| Área | Estado | Pendiente |
+|---|---|---|
+| Inicio, renovación y cierre de sesión | Hecho | — |
+| Verificación de tokens en la API | Hecho | — |
+| Alta de empleados en Keycloak | Hecho | Decidir si el administrador sigue definiendo la contraseña o si Keycloak envía un correo para que el empleado la defina |
+| Desactivación de empleados | Parcial | La API bloquea al empleado desactivado, pero su usuario sigue habilitado en Keycloak. Conviene deshabilitarlo también allí |
+| Recuperación de contraseña | Hecho | Configurar SMTP en el realm |
+| Script del administrador inicial | Hecho | — |
+| Dependencia de Supabase en el backend | Retirada | — |
+| Esquema de base de datos | **Pendiente** | `schema.sql` todavía usa `auth.uid()` (en dos funciones y una política) y la cabecera menciona `auth.users`, que solo existen en Supabase. En PostgreSQL estándar el esquema no se ejecuta tal cual. Se recomienda retirar las políticas de seguridad por fila y dejar la autorización a la API, que ya la aplica |
+| Variable de conexión | Pendiente | El backend sigue leyendo `SUPABASE_DATABASE_URL`. Funciona con cualquier PostgreSQL, pero conviene renombrarla |
+| Tiempo real del panel de progreso | **Pendiente** | Sigue usando Supabase Realtime (opcional). En el servidor propio no hay Supabase: reemplazar por sondeo periódico desde la API |
+| Keycloak en producción | Pendiente | Hoy se ejecuta en modo desarrollo (`start-dev`), sin HTTPS y con las URLs de `localhost` en el realm. Producción requiere modo `start`, HTTPS, URLs del dominio de la clínica y un secreto nuevo para `cardenas-admin` |
+
+---
+
+## 9. Pacientes: diferencia con los requerimientos
+
+La versión 2 de los requerimientos indica que la plataforma **no registra pacientes**, porque los datos del paciente viven en el sistema de la clínica. La rama **conserva el registro de pacientes**: el formulario de citas pide nombres, documento, correo, teléfono, contacto de emergencia, sede, EPS y especialidad, y el médico también puede registrar pacientes.
+
+Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos): guardar solo los datos mínimos para agendar y avisar, o tomarlos del sistema de la clínica cuando exista la integración.
+
+---
+
+## 10. Seguridad implementada
+
+| Control | Implementación |
+|---|---|
+| Transporte | HTTPS en el servidor (proxy inverso); cabeceras de seguridad con helmet |
+| Autenticación | Tokens de Keycloak verificados localmente en cada petición (firma, expiración, emisor y cliente); cuentas desactivadas bloqueadas en la API |
+| Autorización | Middleware de roles en cada ruta; el rol se toma del registro de empleado, no del cliente |
+| Límites | 300 peticiones por 15 minutos por IP en la API; 10 intentos fallidos de ingreso, renovación o recuperación por 15 minutos |
+| Entrada de datos | Validación con zod en cada ruta; límite de 1 MB en el cuerpo de las peticiones |
+| Errores | Respuestas sin detalles internos fuera de `NODE_ENV=development` |
+| Base de datos | Consultas parametrizadas; errores de datos del cliente responden 400 o 409 |
+| Auditoría | Disparadores en las tablas críticas con el empleado que hizo el cambio |
+| Recuperación de contraseña | Respuesta uniforme que no revela si el correo existe; redirección solo a orígenes autorizados |
+| Chatbot | 20 consultas por minuto por IP; mensaje máximo de 500 caracteres; PDF validados por firma y tamaño (15 MB); secretos comparados en tiempo constante |
+
+---
+
+## 11. Configuración y operación
+
+### 11.1 Variables de entorno
+
+**Backend** (`backend/.env`, plantilla en `backend/.env.example`):
+
+| Variable | Obligatoria | Descripción |
+|---|:---:|---|
+| `SUPABASE_DATABASE_URL` | Sí | Cadena de conexión a PostgreSQL (cualquier servidor, pese al nombre) |
+| `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID` | Sí | Servidor de Keycloak, realm (`Cardenas`) y cliente del portal (`cardenas-app`) |
+| `KEYCLOAK_ADMIN_CLIENT_ID`, `KEYCLOAK_ADMIN_CLIENT_SECRET` | Sí | Cliente de administración (`cardenas-admin`) y su secreto |
+| `PORT` | No | Puerto (por defecto 3000) |
+| `NODE_ENV` | Recomendada | `production` en el servidor |
+| `CORS_ORIGINS` | Sí en producción | Orígenes del frontend, separados por coma |
+| `TIMEZONE` | No | Zona horaria de la clínica (por defecto `America/Bogota`) |
+| `GOOGLE_CALENDAR_CREDENTIALS_PATH` o `GOOGLE_CALENDAR_CREDENTIALS` | No | Cuenta de servicio de Google |
+| `GOOGLE_CALENDAR_AUTO_SYNC`, `GOOGLE_CALENDAR_SYNC_INTERVAL` | No | Activación y frecuencia de la sincronización |
+| `CALLCENTER_API_KEY` | No | Clave de la integración de llamadas. Sin ella, ese endpoint queda cerrado |
+| `CHATBOT_URL`, `CHATBOT_INTERNAL_SECRET` | Sí (para gestionar documentos) | Servicio del chatbot y secreto compartido |
+
+**Chatbot** (`chatbot/.env`): `GROQ_API_KEY`, `LLM_PROVIDER`, `OLLAMA_URL`, `OLLAMA_MODEL`, `CHATBOT_INTERNAL_SECRET`, `CHATBOT_CORS_ORIGINS`, `CHATBOT_RATE_LIMIT_MAX`, `CHATBOT_RATE_LIMIT_WINDOW`, `CHATBOT_TRUST_PROXY`.
+
+**Frontend** (`frontend/.env`): `VITE_API_URL`, `VITE_CHATBOT_URL` y, solo para el tiempo real del panel, `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
+
+### 11.2 Instalación (resumen)
+
+| Paso | Comando (carpeta) |
+|---|---|
+| Keycloak local (desarrollo) | `docker compose -f keycloak/docker-compose.yml up -d` (raíz). Importa el realm `Cardenas` |
+| Dependencias del backend | `npm install` (`backend/`) |
+| Crear el esquema y los datos de partida | `node scripts/migrate.js` (`backend/`) |
+| Crear el administrador inicial | `node scripts/create-admin.js <correo> <contraseña> <nombres> <apellidos> <documento>` (`backend/`) |
+| Iniciar la API | `npm start` (`backend/`) |
+| Pruebas del backend | `npm test` (`backend/`) |
+| Dependencias y compilación del frontend | `npm install` y `npx vite build` (`frontend/`) |
+| Dependencias del chatbot | `pip install -r requirements.txt` (`chatbot/`) |
+| Iniciar el chatbot | `uvicorn busqueda_pdf:app --port 8000` (`chatbot/`) |
+
+`backend/README.md` sigue describiendo Firebase y debe reescribirse. Esta descripción reemplaza esa guía mientras tanto.
+
+### 11.3 Operación
+
+- **Un solo proceso** de la API y un solo proceso del chatbot. Los límites de peticiones se guardan en memoria.
+- **Sincronización con Google** en el mismo proceso de la API, cada 15 minutos.
+- **Registros:** salen por la consola del proceso. No hay almacenamiento centralizado de registros ni alertas automáticas.
+- **Copias de seguridad:** responsabilidad de la clínica en el servidor propio, para la base de la plataforma y la de Keycloak.
+
+---
+
+## 12. Riesgos, deuda técnica y pendientes
+
+### 12.1 Seguridad
+
+| Prioridad | Hallazgo | Acción |
+|---|---|---|
+| **Crítica** | El repositorio es público y tuvo versionados el archivo de entorno del backend y la llave de Google. Siguen en el historial | Rotar todas las credenciales y limpiar el historial |
+| **Alta** | La carpeta `Documentos/` publica en el repositorio público el documento de requerimientos de la clínica y los checklists de pruebas | Retirarlos del repositorio si contienen información del cliente; guardarlos en un espacio privado |
+| **Alta** | `keycloak/realm-cardenas.json` incluye el secreto de ejemplo `cambia-este-secreto` para `cardenas-admin` | Generar un secreto nuevo en cada instalación; no reutilizar el del repositorio |
+| Alta | El inicio de sesión usa el flujo *password grant*: la contraseña pasa por el backend. Keycloak recomienda el flujo de código con PKCE | Evaluar el cambio al flujo estándar antes de producción |
+| Media | Los tokens de acceso y de renovación se guardan en `localStorage`; un fallo de tipo XSS podría robarlos | Mantener la protección contra XSS; evaluar el flujo estándar de Keycloak |
+| Media | Un empleado desactivado sigue habilitado en Keycloak | Deshabilitarlo también en Keycloak |
+| Alta | Vulnerabilidad conocida en `python-multipart` 0.0.9 (chatbot) | Actualizar y probar |
+| Alta | Dependencias del frontend con versión `*` (`clsx`, `motion`, `tailwind-merge`) | Fijar versiones exactas |
+
+### 12.2 Funcional
+
+| Hallazgo | Acción |
+|---|---|
+| El registro de pacientes contradice la versión 2 de los requerimientos | Definir con la clínica (sección 9) |
+| La búsqueda de pacientes es solo por número, aunque el documento es único por tipo y número: dos pacientes pueden compartir número | Buscar por tipo y número (rehacer el commit `7e689c62`) |
+| Las funciones de los commits que no llegaron a la versión final (sección 2.2) | Rehacerlas sobre la estructura actual si se necesitan |
+| El campo de archivo adjunto de citas no guarda el archivo | Ocultarlo o implementar el almacenamiento |
+| Notificaciones (WhatsApp y correo) no implementadas | Desarrollar según los requerimientos NOT-01 a NOT-06 |
+| Un empleado desactivado ve el mensaje "no está vinculado como empleado" al intentar ingresar | Mostrar un mensaje propio para la cuenta desactivada |
+| La tabla `documentos` no se usa | Eliminar del esquema |
+
+### 12.3 Calidad y mantenimiento
+
+| Hallazgo | Acción |
+|---|---|
+| Pruebas: 9 archivos con 43 pruebas unitarias en el backend, todas pasan (incluida una nueva para Keycloak). No hay pruebas de integración ni del frontend. El inicio de sesión real con Keycloak no se ha probado de punta a punta | Agregar pruebas de integración con un Keycloak de prueba |
+| `backend/README.md` describe Firebase | Reescribir |
+| El esquema no es portable a PostgreSQL estándar (sección 8) | Corregir antes de instalar en el servidor de la clínica |
+| Frontend: un único paquete de 1,2 MB e imágenes de portada de 1,3 a 1,6 MB | Dividir el código y optimizar las imágenes |
+| Sin pruebas de carga | Antes de la entrega (requerimiento NF-12) |
+
+### 12.4 Alcance pendiente
+
+- Aplicar las tres migraciones del 7 de diciembre en la base de desarrollo (hoy todavía tiene la tabla de historias clínicas y las 22 funciones de gamificación activas), con respaldo previo.
+- Completar la migración (sección 8): esquema, tiempo real y Keycloak de producción.
+- Resolver el registro de pacientes (sección 9).
+- Integración con el sistema de historias clínicas (INT-01 a INT-04), pendiente de información.
+- Notificaciones por WhatsApp Business (NOT-01 a NOT-06).
+- Agente de voz: fuera de la entrega; solo se prepara el punto de conexión de citas.

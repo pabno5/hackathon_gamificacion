@@ -1,0 +1,163 @@
+# Plan de trabajo — Despliegue en VPS
+
+**Uso interno del equipo. No enviar al cliente.**
+**Fecha:** 8 de diciembre de 2026 · **Código base:** rama `Union`, commit `6178cb8f`
+
+---
+
+## 0. Decisiones tomadas
+
+| Tema | Decisión |
+|---|---|
+| Dónde se despliega | VPS en línea controlado por el equipo, en lugar del servidor de la clínica (por incumplimiento del cliente) |
+| Proveedor | Oracle Cloud Always Free (ARM). Pendiente de confirmar (sección 6) |
+| Dirección web | Subdominio gratuito (DuckDNS u otro similar), con HTTPS |
+| Base de datos de la aplicación | PostgreSQL dentro del VPS de Oracle, en la misma instancia que la base de Keycloak (dos bases separadas). Se deja de usar Supabase |
+| Autenticación | Keycloak en el VPS |
+| Chatbot | Sigue en la página pública. Se despliega en el mismo VPS, con un límite de memoria, porque el modelo de lenguaje corre en Groq (fuera del servidor). Si en la fase 3 no cabe, o si después se pasa a un modelo local, se mueve a un servidor de IA aparte (previsto por el equipo) |
+| Documentos del cliente en `Documentos/` | Se quedan en el repositorio por ahora. Al cerrar el proyecto, el equipo hace una copia de seguridad completa y borra todo antes de entregarlo al cliente |
+| Notificaciones por WhatsApp | Se posponen. Se documentan como pendientes |
+
+### 0.1 Arquitectura objetivo
+
+| Componente | Dónde | Notas |
+|---|---|---|
+| Caddy (proxy inverso y HTTPS automático) | VPS | Único punto expuesto: puertos 80 y 443 |
+| Frontend (archivos estáticos) | VPS, servido por Caddy | Se compila con la URL pública de la API |
+| API (Node.js) | VPS, contenedor | Solo accesible a través de Caddy |
+| Keycloak | VPS, contenedor | En modo producción, detrás de Caddy |
+| PostgreSQL | VPS, contenedor con volumen persistente | Una instancia con dos bases: `cardenas_app` (aplicación) y `keycloak` (identidades), cada una con su propio usuario de permisos mínimos. No expuesta a internet |
+| Copias de seguridad | VPS y fuera del VPS | Volcado diario de las dos bases, con copia en el almacenamiento de objetos de Oracle (20 GB gratis) u otra cuenta |
+| Google Calendar | Nube de Google | Cuenta de servicio con llave nueva |
+| Chatbot (FastAPI y búsqueda en documentos) | VPS, contenedor con límite de memoria (2 GB) | El modelo de lenguaje corre en Groq. Uso estimado: 1 a 1,5 GB de RAM |
+
+Todo se orquesta con Docker Compose. Las imágenes de Keycloak, Node, PostgreSQL y Caddy existen para ARM64, que es la arquitectura de Oracle Ampere.
+
+---
+
+## 1. Fase 1 — Revisión profunda del estado actual
+
+**Objetivo:** saber exactamente qué funciona, qué falla y qué dicen los documentos que no se cumple, antes de tocar código.
+
+| # | Tarea | Cómo |
+|---|---|---|
+| 1.1 | Levantar la aplicación completa en local | Keycloak y PostgreSQL local en contenedores, API y frontend. Sirve también para comprobar qué falla del esquema fuera de Supabase |
+| 1.2 | Recorrido funcional por rol | Recepción, médico y administrador: login, recuperación de contraseña, citas, agenda, pacientes, administración, gamificación y dashboard |
+| 1.3 | Revisión de código de los 16 commits integrados | Seguridad y errores en Keycloak, agendamiento, flujo de citas y pantallas nuevas |
+| 1.4 | Matriz de brechas: documentos frente a código | Cada requerimiento de Requerimientos v2, Documento técnico y Descripción técnica, marcado como cumple, parcial o no cumple |
+| 1.5 | Inventario de dependencias de Supabase | Esquema (`auth.uid()`, `auth.users`, políticas de seguridad por fila), tiempo real del panel, variables y scripts |
+
+**Entregable:** informe de estado con la matriz de brechas y la lista priorizada de correcciones para la fase 2.
+
+---
+
+## 2. Fase 2 — Correcciones
+
+La lista definitiva sale de la fase 1. Esto es lo que ya sabemos.
+
+### 2.1 Obligatorio para poder desplegar
+
+| # | Corrección | Quién |
+|---|---|---|
+| 2.1.1 | **Credenciales nuevas.** El repositorio es público y tiene en el historial la llave de Google y las de Supabase. Crear una **llave nueva de la cuenta de servicio de Google** y borrar la anterior. Al dejar de usar Supabase, **pausar o borrar el proyecto viejo** cuando el despliegue funcione | Equipo (requiere acceso a las cuentas) |
+| 2.1.2 | **Esquema portable a PostgreSQL estándar:** retirar `auth.uid()`, `auth.users` y las políticas de seguridad por fila (la API controla los permisos), incorporar las tres migraciones del 7 de diciembre y eliminar la tabla `documentos`. Probarlo en un PostgreSQL local limpio | Claude |
+| 2.1.2b | Renombrar `SUPABASE_DATABASE_URL` a `DATABASE_URL` (aceptando la anterior por compatibilidad) y retirar `@supabase/supabase-js` del frontend | Claude |
+| 2.1.3 | Keycloak en modo producción: `start` en lugar de `start-dev`, nombre de host del dominio, HTTPS a través de Caddy, URLs de redirección del dominio y un secreto nuevo para `cardenas-admin` | Claude |
+| 2.1.4 | Correo saliente de Keycloak (SMTP) para la recuperación de contraseña. Opciones gratuitas: contraseña de aplicación de Gmail o un servicio con plan gratis | Equipo elige; Claude configura |
+| 2.1.5 | Contenedores: Dockerfile de la API y del chatbot, compilación del frontend, y un `docker-compose` de producción con Caddy, API, chatbot, Keycloak y PostgreSQL (con el script que crea las dos bases y sus usuarios) | Claude |
+| 2.1.6 | Variables de producción: `NODE_ENV=production`, `CORS_ORIGINS` con el dominio, `VITE_API_URL` con la URL pública, `TIMEZONE` | Claude |
+| 2.1.7 | Panel de progreso: reemplazar Supabase Realtime por consulta periódica a la API | Claude |
+| 2.1.8 | Chatbot en contenedor para ARM64: verificar que sus dependencias (torch, faiss-cpu) instalen en ARM y actualizar `python-multipart` | Claude |
+| 2.1.9 | **Copias de seguridad (obligatorio):** como la aplicación y los datos quedan en la misma máquina, perder el VPS sería perderlo todo. Volcado diario de las dos bases (`pg_dump`), 7 copias locales y copia diaria fuera del VPS. Incluye un procedimiento de restauración probado | Claude configura; el equipo elige dónde se guarda la copia externa |
+
+### 2.2 Lo que los documentos dicen y la aplicación no cumple
+
+| Requerimiento o punto | Situación | Propuesta |
+|---|---|---|
+| AU-07 Autenticación en dos pasos | No configurada | Activar OTP en Keycloak, obligatoria para administradores |
+| Política de contraseñas y bloqueo por intentos (Documento técnico §4.2) | No configurados en el realm | Configurar en Keycloak |
+| Desactivar empleado (Documento técnico §4.3) | El usuario sigue habilitado en Keycloak | Deshabilitarlo también en Keycloak |
+| AU-06 Completar el perfil en el primer acceso | No existe | Confirmar si sigue vigente; si no, retirarlo de los documentos |
+| Contraseña inicial (Documento técnico §4.3) | El administrador la define y la conoce | Marcarla como temporal en Keycloak para que el empleado la cambie al primer ingreso |
+| P6 Pacientes con datos mínimos | Se guarda el formulario completo | Decidir qué campos se conservan |
+| Búsqueda de pacientes por tipo y número | Solo por número | Corregir |
+| Mensajes emergentes de inicio y cierre de sesión | Se perdieron en la integración | Rehacer |
+| Campo de archivo adjunto en citas | No guarda nada | Ocultarlo |
+| CIT-11 Recordatorios por correo | No implementados | Confirmar si entran en esta etapa o se posponen con WhatsApp |
+| NF-06 HTTPS, NF-14 copias, monitoreo (Documento técnico §11) | Dependen del despliegue | Se resuelven en 2.1 y en la fase 3 |
+| `backend/README.md` | Describe Firebase | Reescribir |
+| Dependencias del frontend con versión `*` | Sin fijar | Fijar versiones |
+| Tabla `documentos` sin uso | Sobra en el esquema | Eliminar en el esquema nuevo |
+
+### 2.3 Para evaluar (no bloquean el despliegue)
+
+- Cambiar el inicio de sesión de *password grant* al flujo estándar con PKCE (Keycloak lo recomienda; es un cambio mayor del frontend).
+- Dividir el paquete del frontend y optimizar las imágenes de la portada (carga más rápida).
+
+---
+
+## 3. Fase 3 — Despliegue y pruebas de uso
+
+| # | Tarea |
+|---|---|
+| 3.1 | Crear la instancia en Oracle (ARM, Ubuntu), con 2 núcleos y 8 a 12 GB de RAM |
+| 3.2 | Endurecer el servidor: acceso solo con llave SSH, cortafuegos (reglas de Oracle y del sistema) con 22, 80 y 443, actualizaciones automáticas de seguridad y bloqueo de intentos de acceso repetidos |
+| 3.3 | Registrar el subdominio gratuito apuntando a la IP pública |
+| 3.4 | Instalar Docker y desplegar el `docker-compose` de producción; Caddy obtiene el certificado HTTPS |
+| 3.5 | Crear el esquema y los datos de partida, el administrador inicial, las sedes con su calendario de Google y datos de prueba sintéticos |
+| 3.5b | Probar una restauración completa desde la copia externa |
+| 3.6 | Monitoreo de disponibilidad gratuito con alerta por correo |
+| 3.7 | Pruebas de uso: recorrido por rol con los checklists de pruebas ya preparados, pruebas desde celular y computador, verificación de HTTPS y cabeceras, y una prueba de carga corta |
+| 3.8 | Registrar resultados y corregir lo que falle |
+
+**Solo datos sintéticos** hasta completar la auditoría de seguridad (Ley 1581 de 2012).
+
+---
+
+## 4. Fase 4 — Actualización de documentos
+
+| Documento | Cambios |
+|---|---|
+| Requerimientos y Alcance | Despliegue en VPS del equipo en lugar del servidor de la clínica; chatbot; WhatsApp pospuesto; costos; lo que ya no se pide a la clínica (servidor, IP fija) |
+| Documento técnico | Arquitectura en VPS con PostgreSQL y Keycloak (las decisiones D2 y D3 se mantienen; D1 cambia de "servidor de la clínica" a "VPS del equipo"); contenedores y Caddy; conexiones; responsabilidades (el equipo opera la infraestructura); límites; costos |
+| Descripción técnica del software | Estado después de las correcciones; despliegue; variables; riesgos resueltos |
+| Manual de usuario | Dirección del portal, pantallas de Keycloak, cambios de la fase 2 |
+
+---
+
+## 5. Costos estimados
+
+Tasa de COP 4.000 por dólar. Precios públicos de diciembre de 2026, a confirmar.
+
+| Concepto | USD/mes | COP/mes | Nota |
+|---|---|---|---|
+| VPS Oracle Always Free (2 núcleos ARM, 12 GB) | 0 | 0 | Incluye PostgreSQL, Keycloak, API, chatbot y Caddy. Límite gratuito vigente según reportes de 2026 |
+| Almacenamiento de objetos de Oracle (copias) | 0 | 0 | 20 GB gratis |
+| Modelo de lenguaje del chatbot (Groq) | 3–26 | 12.000–104.000 | Para 3.000 a 30.000 consultas al mes (≈ USD 9 con 10.000), según la estimación del 19 de noviembre |
+| Subdominio gratuito | 0 | 0 | |
+| Correo saliente (plan gratuito) | 0 | 0 | |
+| **Total** | **≈ 3–26** | **≈ 12.000–104.000** | Solo el consumo de Groq |
+
+### 5.1 Si después se quiere pagar Oracle
+
+Oracle cobra la máquina ARM por uso: **USD 0,01 por núcleo por hora** y **USD 0,0015 por GB de RAM por hora**, y descuenta el uso gratuito del mes.
+
+| Opción | Cálculo (730 h/mes) | USD/mes | COP/mes |
+|---|---|---|---|
+| Cuenta de pago con la misma máquina (2 núcleos, 12 GB) | Dentro del uso gratuito | 0 | 0 |
+| Cuenta de pago con 4 núcleos y 24 GB | USD 55,5 brutos, menos USD 28,5 del uso gratuito | ≈ 27 | ≈ 108.000 |
+
+**Por qué pagar aunque la máquina quepa en lo gratuito:** pasar a cuenta de pago (sin cambiar la máquina) da prioridad para obtener capacidad y evita la política de Oracle de recuperar instancias gratuitas con poco uso de procesador, que es un riesgo real para una aplicación con poco tráfico. Hay reportes de que las cuentas de pago conservan gratis 4 núcleos y 24 GB, pero no está confirmado oficialmente. Verificar ambos puntos en la documentación de Oracle antes de decidir.
+
+---
+
+## 6. Pendiente de confirmar por el equipo
+
+1. ~~Chatbot~~ — Decidido: sigue, en el mismo VPS si cabe.
+2. **Cuenta de Oracle:** la está creando el equipo.
+3. **Llave nueva de Google:** el equipo la crea (pasos en la conversación del 8 de diciembre). Ya no hace falta un proyecto nuevo de Supabase: la base va dentro de Oracle.
+4. **Correo saliente:** ¿Gmail con contraseña de aplicación u otro servicio?
+5. **Recordatorios por correo (CIT-11):** ¿en esta etapa o después?
+6. **Datos de pacientes (P6):** ¿qué campos se conservan?
+7. ~~Documentos del cliente en el repositorio~~ — Decidido: se quedan hasta el cierre del proyecto.
+8. **Dónde se guarda la copia externa de las bases:** almacenamiento de objetos de Oracle (recomendado) u otra cuenta.

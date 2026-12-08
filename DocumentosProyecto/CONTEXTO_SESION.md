@@ -1,0 +1,185 @@
+# Contexto de trabajo — Traspaso entre sesiones de Claude Code
+
+**Uso interno del equipo.** Por decisión del equipo (8 de diciembre de 2026), este archivo y los demás documentos internos están en el repositorio, que es público.
+**Actualizado:** 8 de diciembre de 2026
+**Para Claude en otro equipo:** lee este archivo completo antes de empezar. Después lee `PLAN_DESPLIEGUE_VPS.md` y `FASE1_INFORME_ESTADO.md`. Continúa en la sección 9.
+
+---
+
+## 1. El proyecto
+
+- **Qué es:** plataforma web para **Cárdenas Visión**, clínica de oftalmología y optometría en Tunja. Tiene página pública con chatbot, portal del personal con agendamiento de citas y gamificación de inducción, y administración.
+- **Quién:** grupo **Boyacoding UX** (UPTC), 3 ingenieros de sistemas y 3 diseñadores de interacción. El proyecto se financia con el premio de una hackatón (unos COP 5 millones), con 6 meses pactados.
+- **Roles de la aplicación:** recepcionista, médico y administrador.
+- **Repositorio:** `github.com/pabno5/hackathon_gamificacion`. **Es público.** La rama de trabajo es **`Union`**; `main` está desactualizada.
+- **Estado del código:** `Union` en el commit **`6178cb8f`** (8 de diciembre de 2026), sincronizada con GitHub.
+
+### 1.1 Tecnologías actuales
+
+| Parte | Tecnología |
+|---|---|
+| Backend | Node.js 22 + Express 5, modular en `backend/src/` (repositorio → servicio → controlador → router) |
+| Autenticación | **Keycloak** (realm `Cardenas`, clientes `cardenas-app` y `cardenas-admin`). Inicio de sesión con *password grant* a través del backend |
+| Base de datos | PostgreSQL. Hoy apunta a un proyecto de **Supabase de desarrollo** (variable `SUPABASE_DATABASE_URL`). Se migrará a PostgreSQL propio en el VPS |
+| Frontend | React 18 + TypeScript + Vite 6 + Tailwind 4 |
+| Chatbot | Python + FastAPI, búsqueda con sentence-transformers y FAISS, respuestas con **Groq** (`llama-3.3-70b-versatile`) |
+| Calendario | Google Calendar, un calendario por sede, con cuenta de servicio |
+
+---
+
+## 2. Historia reciente
+
+| Fecha | Qué pasó |
+|---|---|
+| 16 nov | Revisión completa de seguridad y errores. Commits `ab8add8a` y `65cef2d9`. Se dejaron de versionar `backend/.env` y las credenciales de Google |
+| 16–23 nov | Documentos para el cliente: Requerimientos v1 y v2, Documento técnico v1 |
+| 7 dic | Oscar (OscarCardozoDev) trabajó en la rama `quitar-historia-clinica`: Keycloak, eliminación de la historia clínica, el médico agenda citas y una nueva pantalla de agendamiento |
+| 8 dic | Esa rama se integró en `Union` por fast-forward. Pruebas: 43 de 43 en el backend; el frontend compila |
+| 8 dic | **Cambio de despliegue:** por incumplimientos del cliente, se desplegará en un VPS del equipo, no en el servidor de la clínica. Se escribió el plan de 4 fases y se hizo parte de la Fase 1 |
+
+**Ramas viejas:** `auth-registro`, `calendario`, `firebaseConfig`, `frontend`, `citas` y `keycloak-auth` son anteriores y ya están superadas. **No mezclarlas.**
+
+---
+
+## 3. Decisiones vigentes
+
+| Tema | Decisión |
+|---|---|
+| Despliegue | VPS en línea controlado por el equipo: **Oracle Cloud Always Free (ARM)**, hoy 2 núcleos y 12 GB. El equipo está creando la cuenta |
+| Base de datos | **PostgreSQL dentro del VPS**: una instancia con dos bases, `cardenas_app` y `keycloak`, con un usuario por base. **Se deja de usar Supabase** |
+| Autenticación | Keycloak en el VPS, en modo producción |
+| Proxy y HTTPS | **Caddy**, con certificado automático |
+| Dirección web | **Subdominio gratuito** (DuckDNS o similar) |
+| Chatbot | Sigue en la página pública, **en el mismo VPS** con límite de 2 GB de RAM (el modelo corre en Groq). Si no cabe, el equipo pagaría un servidor de IA aparte |
+| WhatsApp | **Pospuesto** |
+| Copias de seguridad | Obligatorias: volcado diario de las dos bases y copia fuera del VPS |
+| Carpeta `Documentos/` | Contiene documentos del cliente y está en el repositorio público. **Se deja así** hasta el cierre: el equipo hará una copia completa y borrará todo antes de entregar. **No volver a proponer retirarla** |
+| Historia clínica | Eliminada. La clínica la gestiona en su propio sistema |
+
+### 3.1 Costos de operación estimados
+
+Servidor, base de datos y copias en Oracle: COP 0. Lo único que se paga es el consumo de Groq del chatbot: unos USD 3 a 26 al mes (COP 12.000 a 104.000) para 3.000 a 30.000 consultas. Si después se paga Oracle con la misma máquina, sigue en USD 0 dentro del uso gratuito; con 4 núcleos y 24 GB serían unos USD 27 al mes. La tasa usada es de COP 4.000 por dólar.
+
+---
+
+## 4. Seguridad: lo que hay que saber
+
+- El repositorio es público y **el historial contiene el antiguo `backend/.env`** (llaves de Supabase, contraseña de la base y contraseña del administrador) y **la llave de la cuenta de servicio de Google**. Ninguna se ha rotado.
+  - **Google:** el equipo debe crear una llave nueva y borrar la vieja. La cuenta de servicio vive en el proyecto `central-web-476615-n4` de Oscar.
+  - **Supabase:** se pausa o se borra el proyecto viejo cuando el despliegue en Oracle funcione.
+- `keycloak/realm-cardenas.json` trae el secreto de ejemplo `cambia-este-secreto` para `cardenas-admin`. Hay que regenerarlo en cada instalación.
+- **Convenciones:** no pegar llaves ni contraseñas en el chat ni en el repositorio. Las credenciales de prueba se guardan en archivos ignorados por git (`backend/.env`, `backend/credentials/`).
+
+---
+
+## 5. Documentos
+
+Todos están en `DocumentosProyecto/`, versionados en la rama `Union`. El **`.md` es la fuente**; el `.docx` se genera desde él (sección 8).
+
+### 5.1 Para el cliente
+
+| Documento | Estado |
+|---|---|
+| `REQUERIMIENTOS_Y_ALCANCE.md` / `.docx` | v1. Superado por la v2 |
+| `REQUERIMIENTOS_Y_ALCANCE_v2.md` / `.docx` | Requerimientos para validar con la clínica, con bloque de firma. **Desactualizado por el cambio a VPS** (NF-07 a NF-10 y costos) |
+| `DOCUMENTO_TECNICO_v1.md` / `.docx` | Arquitectura, Keycloak, base de datos, despliegue, límites, responsabilidades y firma. **Desactualizado**: dice "servidor de la clínica" |
+| `MANUAL_DE_USUARIO.md` / `.docx` | v2: describe `Union` en `6178cb8f`. Detalle pendiente: la sección 6.1 no menciona que al agendar se elige sede, especialidad, motivo y canal |
+| `DESCRIPCION_TECNICA_SOFTWARE.md` / `.docx` | v2: describe `Union` en `6178cb8f`, con riesgos y el estado de la migración |
+
+### 5.2 Internos
+
+| Documento | Contenido |
+|---|---|
+| `PLAN_DESPLIEGUE_VPS.md` | **Plan de trabajo vigente:** decisiones, arquitectura objetivo, 4 fases, costos y pendientes |
+| `FASE1_INFORME_ESTADO.md` | Revisión de código, inventario de Supabase, matriz de brechas, prioridades para la Fase 2 y **guía de Docker (sección 7)** |
+| `REVISION_2026-11-16.md` | Revisión de seguridad de noviembre: qué se corrigió y qué credenciales rotar |
+| `CONTEXTO_SESION.md` | Este archivo |
+
+### 5.3 Estilo de los documentos para el cliente
+
+- En español, claros y directos.
+- Los documentos para validar no muestran el estado de avance: el cliente solo valida requerimientos.
+- El agente de voz va como "se preparará, pero no se entregará".
+- Algo que no se sabe se marca como "por definir" o "por especificar", sin inventar.
+- No mencionar en los documentos la estrategia comercial del equipo (soporte, continuidad).
+
+---
+
+## 6. Hallazgos principales de la Fase 1
+
+Detalle completo en `FASE1_INFORME_ESTADO.md`.
+
+| # | Hallazgo |
+|---|---|
+| C1 | **Registrar un paciente nuevo desde Citas falla siempre (400):** el formulario envía `fecha_nacimiento: ""` y la API lo rechaza. `CitasFlow.tsx` y `pacientes.schema.js` |
+| C2 | **El esquema no se instala en PostgreSQL estándar:** usa `auth.uid()` y 18 políticas de seguridad por fila de Supabase |
+| A1 | El panel de progreso no se actualiza en tiempo real (Supabase Realtime sin sesión) → reemplazar por consulta periódica |
+| A2 | El formulario de registro pide EPS, especialidad, sede y contacto de emergencia, pero no los guarda |
+| A3 | Keycloak sin MFA, sin política de contraseñas y sin bloqueo por intentos |
+| A4 | La contraseña inicial del empleado no es temporal |
+| A5 | Desactivar a un empleado no lo deshabilita en Keycloak |
+| A6 | La búsqueda de pacientes usa solo el número de documento, aunque es único por tipo y número |
+
+---
+
+## 7. Pendiente de decidir por el equipo
+
+0. Rotar las credenciales expuestas (sección 4) es urgente: ahora los documentos internos también son públicos.
+1. Datos de pacientes que se guardan (punto P6 de Requerimientos v2). Afecta a C1 y A2.
+2. Si el médico agenda solo en su agenda o en la de cualquier médico (P7).
+3. Correo saliente para la recuperación de contraseña (Gmail con contraseña de aplicación u otro).
+4. Recordatorios de citas por correo: en esta etapa o después.
+5. Dónde guardar la copia externa de las bases (se recomienda el almacenamiento de objetos de Oracle, 20 GB gratis).
+
+---
+
+## 8. Cómo generar los Word
+
+El conversor de Markdown a Word está en `DocumentosProyecto/herramientas/md2docx.js`. Usa la librería `docx` de npm. Para usarlo, cópienlo a una carpeta temporal fuera del repositorio:
+
+```bash
+npm init -y
+npm install docx
+node md2docx.js ruta/al/DOCUMENTO.md ruta/al/DOCUMENTO.docx
+```
+
+Genera hoja A4, títulos con estilo, tablas con encabezado de color y el pie "Boyacoding UX · Cárdenas Visión · Confidencial".
+
+---
+
+## 9. Siguiente paso: completar la Fase 1 con Docker
+
+Seguir la **sección 7 de `FASE1_INFORME_ESTADO.md`**:
+
+1. Levantar Keycloak con `keycloak/docker-compose.yml`, definiendo antes `KC_ADMIN_PASSWORD`.
+2. Regenerar el secreto de `cardenas-admin` en la consola de Keycloak.
+3. Agregar las variables `KEYCLOAK_*` a `backend/.env`.
+4. Crear un administrador nuevo con `scripts/create-admin.js`.
+5. Levantar la API y el frontend.
+6. Hacer el recorrido con las 10 pruebas de la tabla 7.2.
+
+**Recomendación para el recorrido:** al probar la API, desactivar la sincronización con Google Calendar (variable `GOOGLE_CALENDAR_CREDENTIALS_PATH` vacía) para no crear eventos reales en los calendarios de las sedes.
+
+Al terminar, registrar los resultados en `FASE1_INFORME_ESTADO.md` y pasar a la **Fase 2** de `PLAN_DESPLIEGUE_VPS.md`, con el orden de prioridades de la sección 5 del informe.
+
+---
+
+## 10. Memoria de Claude Code
+
+Las notas persistentes de Claude Code de este equipo están en:
+
+`C:\Users\sebas\.claude\projects\C--Users-sebas-OneDrive-Desktop-Estudio-hackathon-gamificacion\memory\`
+
+Archivos: `MEMORY.md` (índice), `project_context.md`, `repo-publico-secretos.md` y `despliegue-vps.md`. No se sincronizan con la cuenta.
+
+Para que el otro equipo las tenga, copien esa carpeta a `C:\Users\<usuario>\.claude\projects\<carpeta-del-proyecto>\memory\`. El nombre de la carpeta del proyecto es la ruta del proyecto en ese equipo, con los separadores cambiados por guiones. La información esencial de esas notas ya está en este documento.
+
+---
+
+## 11. Convenciones de trabajo
+
+- **Commits:** mensajes en español, estilo `fix(area): descripción`. Terminar con la línea `Co-Authored-By` que indique la sesión de Claude Code.
+- **Antes de subir a `Union`:** correr `npm test` en `backend/` y compilar el frontend (`npx vite build` en `frontend/`).
+- **Nunca subir** archivos con credenciales (`.env`, llaves JSON). Los documentos internos sí están en el repositorio por decisión del equipo: no escribir en ellos valores de llaves ni contraseñas.
+- **Pedir confirmación** antes de acciones irreversibles: borrar tablas o aplicar migraciones destructivas en una base compartida, o hacer push forzado.
+- **Mantener sincronizados** el `.md` y el `.docx` de cada documento para el cliente.
