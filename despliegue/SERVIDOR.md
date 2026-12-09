@@ -46,11 +46,33 @@ En la consola de Oracle: **Compute → Instances → Create instance**.
 
 Anote la **IP pública** que aparece al terminar.
 
-Si Oracle responde *Out of capacity*, pruebe con otro *availability domain* o
-más tarde. Pasar la cuenta a *Pay As You Go* (sin cambiar la máquina, sigue
-dentro del uso gratuito) da prioridad para obtener capacidad y evita que Oracle
-recupere instancias gratuitas con poco uso de procesador (ver plan §5.1). Si lo
-hace, configure una alerta de presupuesto en **Billing → Budgets**.
+Si Oracle responde *Out of capacity for shape VM.Standard.A1.Flex*, en esa
+región no quedan máquinas Ampere gratuitas en ese momento. Las regiones con un
+solo *availability domain* (por ejemplo Bogotá, que solo tiene `AD-1`) no
+permiten probar con otro, y la región de origen de una cuenta gratuita no se
+puede cambiar. Qué hacer, en este orden:
+
+1. **Pasar la cuenta a *Pay As You Go*** (**Billing → Upgrade and Manage
+   Payment**). Es lo que más funciona: la misma máquina sigue dentro del uso
+   gratuito y no genera cobro, pero la cuenta deja de competir por la capacidad
+   reservada a cuentas gratuitas. También evita que Oracle recupere instancias
+   con poco uso de procesador (ver plan §5.1). Para verificar la tarjeta,
+   Oracle hace una **retención temporal** de unos 100 USD (en Colombia se vio
+   como un cobro de unos 320.000 COP). No es un pago: el banco la libera en
+   unos días. Si la tarjeta no tiene ese cupo, la retención se rechaza y la
+   cuenta sigue gratuita; use una tarjeta de crédito con cupo suficiente o siga
+   con las opciones 2 y 3. La activación puede tardar desde minutos hasta un día. Luego
+   configure una alerta de presupuesto en **Billing → Budgets** (por ejemplo
+   1 USD) para enterarse si algo empieza a cobrar.
+2. **Reintentar** más tarde o en otra franja (madrugada o fin de semana). El
+   formulario conserva los datos: basta con presionar **Create** de nuevo.
+3. **Pedir 1 OCPU y 6 GB** en lugar de 2 y 12. Es más fácil de conseguir y la
+   pila cabe (en reposo usa cerca de 1,2 GB, con 2 GB de *swap*); después se
+   puede ampliar desde **Edit → Shape**, sujeto también a capacidad.
+
+En **Advanced options** deje *Capacity type* en **On-demand capacity** (la
+*Preemptible* puede ser apagada por Oracle en cualquier momento) y no elija un
+*fault domain*.
 
 ## 3. Abrir 80 y 443 en la red
 

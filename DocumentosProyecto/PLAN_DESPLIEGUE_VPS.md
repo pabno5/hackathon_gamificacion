@@ -128,7 +128,7 @@ La lista definitiva sale de la fase 1. Esto es lo que ya sabemos.
 
 | # | Tarea |
 |---|---|
-| 3.1 | Crear la instancia en Oracle (ARM, Ubuntu), con 2 núcleos y 8 a 12 GB de RAM. Guía: `despliegue/SERVIDOR.md` |
+| 3.1 | Crear la instancia en Oracle (ARM, Ubuntu), con 2 núcleos y 8 a 12 GB de RAM. Guía: `despliegue/SERVIDOR.md`. **En curso (9 dic):** región Bogotá (un solo *availability domain*). Oracle respondió *Out of capacity* unas dos horas, también con 1 núcleo y 6 GB. La cuenta se pasó a *Pay As You Go*; la verificación retiene unos 100 USD en la tarjeta, que el banco libera después. Falta crear la máquina |
 | 3.2 | Endurecer el servidor: acceso solo con llave SSH, cortafuegos (reglas de Oracle y del sistema) con 22, 80 y 443, actualizaciones automáticas de seguridad y bloqueo de intentos de acceso repetidos. **Script listo** (`preparar-servidor.sh`) |
 | 3.3 | Registrar el subdominio gratuito apuntando a la IP pública |
 | 3.4 | Instalar Docker y desplegar el `docker-compose` de producción; Caddy obtiene el certificado HTTPS |

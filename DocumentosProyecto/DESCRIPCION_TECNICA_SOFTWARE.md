@@ -1,8 +1,8 @@
 # Descripción Técnica del Software — Plataforma Cárdenas Visión
 
 **Grupo:** Boyacoding UX · **Cliente:** Cárdenas Visión
-**Versión:** 2 (borrador) · **Fecha:** 8 de diciembre de 2026
-**Estado del código descrito:** rama `Union`, commit `6178cb8f`, más las correcciones del recorrido de pruebas del 8 de diciembre de 2026 (registro de pacientes, panel de progreso, fechas y horas, mensaje de cuenta desactivada). Corresponde a la integración de la rama `quitar-historia-clinica` (16 commits) sobre `Union`, hecha el 8 de diciembre de 2026.
+**Versión:** 2 (borrador) · **Fecha:** 9 de diciembre de 2026
+**Estado del código descrito:** rama `Union`, commit `050aa366` (9 de diciembre de 2026). Parte de la integración de la rama `quitar-historia-clinica` (16 commits) sobre `Union`, hecha el 8 de diciembre de 2026. Incluye las correcciones del recorrido de pruebas del 8 de diciembre (registro de pacientes, panel de progreso, fechas y horas, mensaje de cuenta desactivada). También incluye los cambios del 9 de diciembre: contraseña inicial temporal, desactivación en Keycloak, mensajes del portal, aviso legal del chatbot y preparación del servidor.
 
 **Propósito:** describir cómo está construido el software, qué hace cada parte, cómo se configura y se opera, y qué falta para desplegarlo en el servidor propio de la clínica con Keycloak y PostgreSQL. Complementa el Documento Técnico (arquitectura y despliegue) y el Manual de Usuario.
 
@@ -18,7 +18,7 @@
 | Base de datos | PostgreSQL |
 | Autenticación | **Keycloak** (OpenID Connect). Reemplaza a Supabase Auth |
 | Historia clínica | **Eliminada.** La clínica la gestiona en su propio sistema |
-| Despliegue previsto | VPS en Oracle Cloud administrado por el equipo: plataforma, Keycloak, base de datos y chatbot en contenedores detrás de Caddy (HTTPS), en un solo dominio. Ver `despliegue/README.md` |
+| Despliegue previsto | VPS en Oracle Cloud administrado por el equipo, en la región Colombia Central (Bogotá): máquina Ampere (ARM) con Ubuntu 24.04. Plataforma, Keycloak, base de datos y chatbot en contenedores detrás de Caddy (HTTPS), en un solo dominio. Ver la sección 11.4, `despliegue/README.md` y `despliegue/SERVIDOR.md` |
 
 ---
 
@@ -47,10 +47,10 @@ Cuatro commits del 7 de diciembre se hicieron sobre la versión antigua del cód
 |---|---|---|
 | `a69d7f43` | Proveedor genérico de pacientes por documento (`services/pacientesProvider.js`) | El archivo no existe. La migración de documento único, el README y una prueba lo mencionan |
 | `7e689c62` | Buscar paciente por tipo y número de documento en el frontend | No se rehace: el número es único sin importar el tipo, y la búsqueda por número es la correcta |
-| `ebb6e9bf` | Mensajes emergentes en inicio y cierre de sesión, y al guardar pacientes y citas | Los mensajes no existen en el portal actual |
-| `7a76297b` | README con pacientes por documento y conexión con APIs externas | `backend/README.md` sigue describiendo Firebase |
+| `ebb6e9bf` | Mensajes emergentes en inicio y cierre de sesión, y al guardar pacientes y citas | **Rehecho el 9 de diciembre:** el portal muestra "Sesión iniciada" y "Sesión cerrada", y los avisos de la agenda salen como notificaciones |
+| `7a76297b` | README con pacientes por documento y conexión con APIs externas | **Reemplazado el 9 de diciembre:** `backend/README.md` se reescribió para PostgreSQL y Keycloak |
 
-Estas funciones deben rehacerse sobre la estructura actual si se quieren conservar.
+Solo queda pendiente el proveedor genérico de pacientes (`a69d7f43`), que depende de la integración con el sistema de la clínica.
 
 ---
 
@@ -64,7 +64,7 @@ Estas funciones deben rehacerse sobre la estructura actual si se quieren conserv
 | `frontend/` | Sitio público y portal del personal (React + TypeScript + Vite) |
 | `chatbot/` | Servicio del asistente virtual (Python + FastAPI) |
 | `keycloak/` | Configuración de Keycloak para desarrollo |
-| `despliegue/` | Producción: `docker-compose.yml` con PostgreSQL, Keycloak, la API, el chatbot y Caddy con el frontend; los Dockerfile, el realm de producción, el script que crea las dos bases y la guía `README.md` |
+| `despliegue/` | Producción: `docker-compose.yml` con PostgreSQL, Keycloak, la API, el chatbot, Caddy con el frontend y el servicio de copias de seguridad (`respaldo/`). Incluye los Dockerfile, el realm de producción, el script que crea las dos bases, los scripts del servidor (`servidor/`) y las guías `README.md` (la pila) y `SERVIDOR.md` (el VPS paso a paso) |
 | `Documentos/` | Checklists de pruebas y documentos de requerimientos (versionados en el repositorio) |
 | `DocumentosProyecto/` | Documentación del proyecto |
 
@@ -355,8 +355,9 @@ La API reenvía al chatbot la subida y eliminación de PDF, con el secreto inter
 | Actualización del panel de progreso | Hecho | Consulta periódica a la API cada 30 segundos; se retiró Supabase del frontend |
 | Fechas y horas | Hecho | Las columnas de fecha y hora se guardan en UTC sin zona; la API ya las lee como UTC. Requisito: el servidor PostgreSQL debe usar la zona UTC. El esquema nuevo usa columnas con zona (`TIMESTAMPTZ`) |
 | Keycloak en producción | Hecho (probado en local) | Carpeta `despliegue/`: modo `start`, publicado en `https://<dominio>/auth` detrás de Caddy (HTTPS automático), realm con las URLs del dominio, secreto nuevo de `cardenas-admin`, política de contraseñas y bloqueo por intentos. La consola de administración no se publica: se usa por túnel SSH. Falta probar el correo con el dominio real |
-| Contenedores y configuración de producción | Hecho (probado en local) | API, chatbot y frontend en contenedores, en un solo dominio. Pasan las 10 pruebas del recorrido. Falta probarlo en el VPS (fase 3) |
-| Copias de seguridad | Hecho (probado en local) | Copia diaria de las dos bases y de los PDF del chatbot, 7 copias locales y copia externa cifrada (age + rclone). Restauración probada. Falta elegir el destino externo |
+| Contenedores y configuración de producción | Hecho (probado en local) | API, chatbot y frontend en contenedores, en un solo dominio. Pasan las 10 pruebas del recorrido. Falta probarlo en el VPS (fase 3, en curso: ver 11.4) |
+| Copias de seguridad | Hecho (probado en local) | Copia diaria de las dos bases y de los PDF del chatbot, 7 copias locales y copia externa cifrada (age + rclone). Restauración probada. Aviso por correo si una copia falla o no se hace (Healthchecks.io). Destino externo elegido: almacenamiento de objetos de Oracle; falta configurarlo en el VPS |
+| Servidor (VPS) | En curso | Cuenta de Oracle creada y pasada a *Pay As You Go*. Falta obtener la máquina Ampere: Oracle no tenía capacidad libre en Bogotá (ver 11.4) |
 
 ---
 
@@ -425,16 +426,34 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 | Dependencias y compilación del frontend | `npm install` y `npx vite build` (`frontend/`) |
 | Dependencias del chatbot | `pip install -r requirements.txt` (`chatbot/`) |
 | Iniciar el chatbot | `uvicorn busqueda_pdf:app --port 8000` (`chatbot/`) |
-| Producción (VPS) | `docker compose up -d --build` en `despliegue/`, y luego `migrate.js` y `create-admin.js` dentro del contenedor de la API. Ver `despliegue/README.md` |
+| Preparar el servidor | `sudo bash despliegue/servidor/preparar-servidor.sh` en el VPS, y `bash servidor/generar-env.sh <dominio>` en `despliegue/` |
+| Producción (VPS) | `docker compose up -d --build` en `despliegue/`, y luego `migrate.js` y `create-admin.js` dentro del contenedor de la API. Ver `despliegue/SERVIDOR.md` (pasos 1 a 10) y `despliegue/README.md` |
 
-`backend/README.md` sigue describiendo Firebase y debe reescribirse. Esta descripción reemplaza esa guía mientras tanto.
+La guía del backend para desarrollo está en `backend/README.md`.
 
 ### 11.3 Operación
 
 - **Un solo proceso** de la API y un solo proceso del chatbot. Los límites de peticiones se guardan en memoria.
 - **Sincronización con Google** en el mismo proceso de la API, cada 15 minutos.
-- **Registros:** salen por la consola del proceso. No hay almacenamiento centralizado de registros ni alertas automáticas.
-- **Copias de seguridad:** responsabilidad de la clínica en el servidor propio, para la base de la plataforma y la de Keycloak.
+- **Registros:** cada contenedor los guarda en el servidor con rotación (10 MB por archivo, 5 archivos). Se consultan con `docker compose logs`. No hay almacenamiento centralizado de registros.
+- **Monitoreo:** UptimeRobot revisa el portal, `GET /api/v1/salud` y Keycloak, y avisa por correo si alguno deja de responder. Healthchecks.io avisa si la copia diaria falla o no se hace.
+- **Copias de seguridad:** el equipo las opera en el VPS. Todos los días a las 3:00 a. m. (hora Colombia) se copian la base de la plataforma, la de Keycloak y los PDF del chatbot. Se conservan 7 copias en el servidor y 30 días de copias cifradas fuera de él.
+- **Actualizaciones:** el sistema instala solo los parches de seguridad. Si alguno exige reiniciar, el servidor se reinicia a las 3:30 a. m. (hora Colombia) y la plataforma vuelve a arrancar sola; el corte dura pocos minutos.
+
+### 11.4 Servidor de producción
+
+| Aspecto | Configuración |
+|---|---|
+| Proveedor y región | Oracle Cloud, región Colombia Central (Bogotá), con un solo *availability domain* (`AD-1`) |
+| Cuenta | *Pay As You Go*, con una alerta de presupuesto de 1 USD. La máquina prevista está dentro del uso gratuito (*Always Free*), así que no se espera cobro. El cambio de cuenta da acceso a más capacidad y evita que Oracle recupere instancias gratuitas con poco uso de procesador |
+| Máquina | `VM.Standard.A1.Flex` (Ampere, ARM64), 2 OCPU y 12 GB de memoria (mínimo viable: 1 OCPU y 6 GB), disco de 100 GB y 2 GB de *swap* |
+| Sistema | Ubuntu 24.04, hora en UTC |
+| Red | Red `cardenas-vcn` con subred pública e IPv4 pública. Entrada abierta: TCP 22 (SSH), TCP 80, TCP 443 y UDP 443 (HTTP/3). El firewall de Ubuntu repite esos puertos |
+| Acceso | SSH solo con llave (sin contraseña ni ingreso como `root`), bloqueo de IP tras 5 intentos fallidos (fail2ban). La consola de Keycloak no se publica: se usa por túnel SSH |
+| Dominio | Subdominio gratuito de DuckDNS, actualizado cada 5 minutos; Caddy obtiene el certificado HTTPS |
+| Copias externas | Almacenamiento de objetos de Oracle (*bucket* `cardenas-respaldos`), cifradas con age. La llave privada la guarda el equipo fuera del VPS |
+
+**Capacidad:** las máquinas Ampere gratuitas suelen estar agotadas. El 9 de diciembre Oracle respondió *Out of capacity* durante unas dos horas, incluso pidiendo 1 OCPU y 6 GB. Por eso la cuenta se pasó a *Pay As You Go*. Para verificar la tarjeta, Oracle hace una retención temporal de unos 100 USD (unos 320.000 COP) que el banco libera después: la tarjeta necesita ese cupo y tener habilitadas las compras internacionales. No sirven tarjetas prepago ni de un solo uso, porque la tarjeta queda como medio de pago permanente de la cuenta.
 
 ---
 
@@ -445,11 +464,12 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 | Prioridad | Hallazgo | Acción |
 |---|---|---|
 | **Crítica** | El repositorio es público y tuvo versionados el archivo de entorno del backend y la llave de Google. Siguen en el historial | Rotar todas las credenciales y limpiar el historial |
-| **Alta** | La carpeta `Documentos/` publica en el repositorio público el documento de requerimientos de la clínica y los checklists de pruebas | Retirarlos del repositorio si contienen información del cliente; guardarlos en un espacio privado |
+| **Alta** | La carpeta `Documentos/` publica en el repositorio público el documento de requerimientos de la clínica y los checklists de pruebas | Decisión del equipo: se deja en el repositorio hasta el cierre del proyecto |
 | **Alta** | `keycloak/realm-cardenas.json` incluye el secreto de ejemplo `cambia-este-secreto` para `cardenas-admin` | Generar un secreto nuevo en cada instalación; no reutilizar el del repositorio |
 | Alta | El inicio de sesión usa el flujo *password grant*: la contraseña pasa por el backend. Keycloak recomienda el flujo de código con PKCE | Evaluar el cambio al flujo estándar antes de producción |
 | Media | Los tokens de acceso y de renovación se guardan en `localStorage`; un fallo de tipo XSS podría robarlos | Mantener la protección contra XSS; evaluar el flujo estándar de Keycloak |
-| Alta | Dependencias del frontend con versión `*` (`clsx`, `motion`, `tailwind-merge`) | Fijar versiones exactas |
+| Resuelto | Dependencias del frontend con versión `*` (`clsx`, `motion`, `tailwind-merge`) | Fijadas el 9 de diciembre en las versiones instaladas |
+| Media | La cuenta de Oracle tiene una tarjeta de crédito como medio de pago | Mantener la alerta de presupuesto y crear solo recursos *Always Free*. Definir quién responde por la tarjeta y si la clínica la reemplaza por la suya |
 
 ### 12.2 Funcional
 
@@ -466,14 +486,13 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 | Hallazgo | Acción |
 |---|---|
 | Pruebas: 12 archivos con 60 pruebas unitarias en el backend, todas pasan. No hay pruebas automáticas de integración ni del frontend. El 8 de diciembre se hizo un recorrido manual de punta a punta con Keycloak local (inicio de sesión por rol, registro de pacientes, agendamiento, cancelación y desactivación de empleados) | Automatizar ese recorrido como pruebas de integración con un Keycloak de prueba |
-| `backend/README.md` describe Firebase | Reescribir |
 | Frontend: un único paquete de 1,2 MB e imágenes de portada de 1,3 a 1,6 MB | Dividir el código y optimizar las imágenes |
 | Sin pruebas de carga | Antes de la entrega (requerimiento NF-12) |
 
 ### 12.4 Alcance pendiente
 
 - Aplicar las tres migraciones del 7 de diciembre en la base de desarrollo (hoy todavía tiene la tabla de historias clínicas y las 22 funciones de gamificación activas), con respaldo previo.
-- Completar la migración (sección 8): Keycloak de producción.
+- Desplegar en el VPS de Oracle (sección 11.4): obtener la máquina, preparar el servidor, levantar la pila, configurar las copias externas y el monitoreo, y hacer las pruebas de uso. Pendientes del equipo: llave de Groq, subdominio, cuenta de servicio de Google Calendar y llave de cifrado de las copias.
 - Resolver el registro de pacientes (sección 9).
 - Integración con el sistema de historias clínicas (INT-01 a INT-04), pendiente de información.
 - Notificaciones por WhatsApp Business (NOT-01 a NOT-06).

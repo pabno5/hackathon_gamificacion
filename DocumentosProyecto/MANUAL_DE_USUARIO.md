@@ -1,7 +1,7 @@
 # Manual de Usuario — Portal de Cárdenas Visión
 
 **Grupo:** Boyacoding UX · **Cliente:** Cárdenas Visión
-**Versión:** 2 (borrador) · **Fecha:** 8 de diciembre de 2026
+**Versión:** 2 (borrador) · **Fecha:** 9 de diciembre de 2026
 
 > **Estado de este manual.** Describe el software de la versión en desarrollo más reciente (rama `Union`, commit `6178cb8f`, con las correcciones del recorrido de pruebas del 8 de diciembre). Frente a la versión 1 de este manual cambia lo siguiente:
 > - El inicio de sesión y la recuperación de contraseña ahora los gestiona **Keycloak**.
@@ -26,7 +26,13 @@ Los pacientes **no** tienen cuenta ni acceden al portal. La página pública de 
 
 - Necesita un **usuario y una contraseña** que le entregue el administrador de la clínica. Si no tiene uno, pídalo a quien administre el sistema.
 - Use un computador o un celular con un navegador actualizado: Chrome, Edge, Firefox o Safari.
-- El portal se abre en la dirección que le indique la clínica, con la palabra **/portal** en la ruta.
+- El portal se abre en la dirección que le indique la clínica, con la palabra **/portal** en la ruta. La dirección definitiva está por definir. Siempre empieza por `https://` y el navegador muestra el candado de conexión segura.
+
+### 1.2 Disponibilidad y copias de seguridad
+
+- El portal está disponible todos los días, a toda hora.
+- Algunas noches, hacia las **3:30 a. m.**, el servidor puede reiniciarse para instalar actualizaciones de seguridad. Durante unos minutos el portal no responde y luego vuelve solo.
+- Todos los días a las **3:00 a. m.** se hace una copia de seguridad de la información del portal: citas, pacientes, personal, configuración, usuarios y documentos del chatbot. Si hiciera falta recuperar información, el administrador debe pedirlo al equipo de desarrollo indicando la fecha.
 
 ---
 
@@ -310,6 +316,9 @@ Puede haberse borrado en el calendario de Google de la sede. Verifique con el ad
 
 **No recibo el correo para recuperar la contraseña.**
 Revise la carpeta de spam. Si no llega, pida al administrador que verifique que su correo esté registrado y que el envío de correos del sistema de acceso esté configurado.
+
+**El portal no abre o dice "No se pudo conectar con el servidor".**
+Revise su conexión a internet y vuelva a intentar en unos minutos. Si es de madrugada, puede ser el reinicio de mantenimiento (sección 1.2). Si el problema sigue, avise al administrador: el equipo de desarrollo recibe una alerta automática cuando el portal deja de responder.
 
 **¿Dónde consulto la historia clínica de un paciente?**
 En el sistema propio de la clínica. El portal ya no maneja historias clínicas.
