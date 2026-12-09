@@ -160,7 +160,7 @@ Desde la opción **Citas** del menú:
 1. **Tipo de usuario.** Elija si el paciente es nuevo (**Registrar usuario**) o si ya está registrado (**Usuario antiguo**).
 2. **Identificación del paciente.**
    - **Usuario antiguo:** escriba su número de cédula. Si el paciente existe, el portal pasa a agendar la cita.
-   - **Usuario nuevo:** complete el formulario con nombres, apellidos, tipo y número de documento, correo, teléfono, nombre y teléfono de un contacto de emergencia, sede, EPS o aseguradora y la especialidad o servicio que necesita. Todos los campos son obligatorios.
+   - **Usuario nuevo:** complete el formulario con nombres, apellidos, tipo y número de documento y teléfono, que son obligatorios. El correo es opcional. La sede, la especialidad y el médico se eligen en el paso siguiente.
 3. **Agendar cita médica.** El portal muestra solo los turnos que realmente están libres, según la jornada, el almuerzo y los bloqueos de cada médico y las citas ya agendadas:
    1. **Sede y especialidad:** elija la sede (obligatoria) y, si quiere, la especialidad. Con **Todas**, el portal muestra los médicos de cualquier especialidad.
    2. **Fechas disponibles:** elija el día, dentro de los próximos 14 días. Los días sin turnos libres aparecen como **Sin cupos**.
@@ -223,7 +223,7 @@ La cancelación queda registrada con el motivo y el evento se retira del calenda
 
 *Disponible para recepcionista y administrador.*
 
-El portal guarda los datos del paciente que se necesitan para agendar y contactarlo: documento, nombres, apellidos, teléfono, correo y contacto de emergencia. **No guarda información clínica**: la historia clínica está en el sistema propio de la clínica.
+El portal guarda solo los datos del paciente que se necesitan para agendar y contactarlo: documento, nombres, apellidos, teléfono y, si lo tiene, correo. **No guarda información clínica** ni datos como la EPS: esa información está en el sistema propio de la clínica.
 
 - **Buscar** un paciente por número de documento.
 - **Listar** los pacientes, con paginación y búsqueda por nombre o documento.

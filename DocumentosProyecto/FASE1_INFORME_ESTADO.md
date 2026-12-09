@@ -183,7 +183,7 @@ Actualiza la sección 2 de `PLAN_DESPLIEGUE_VPS.md`.
 
 ## 6. Decisiones que siguen abiertas
 
-1. **Datos de pacientes (P6):** qué campos se conservan. Afecta a A2 (C1 ya está corregido).
+1. ~~**Datos de pacientes (P6):** qué campos se conservan. Afecta a A2 (C1 ya está corregido).~~ El equipo aplicó la opción mínima el 9 de diciembre; falta que la clínica la confirme.
 2. **Agenda del médico (P7):** si el médico agenda solo en su agenda o en la de cualquier médico.
 3. ~~**Correo saliente**~~ — Decidido: Gmail con contraseña de aplicación de la cuenta de Google nueva del proyecto. Configurado en el entorno local.
 4. **Recordatorios por correo:** en esta etapa o después.
@@ -283,7 +283,7 @@ También se comprobó que la guía de inducción arranca sola en el primer ingre
 | N2 | La barra de progreso del encabezado mostraba porcentajes como **200%** mientras cargaba: el modo local contaba clics de sesiones anteriores | **Corregido** en `frontend/src/lib/progressTracker.ts` (solo cuenta botones registrados y tope de 100%) |
 | N3 | La agenda ofrece turnos los **sábados y domingos**: la configuración tiene jornada, pero no días de atención | Abierto. Decisión del equipo (sección 6) |
 | N4 | La base de desarrollo **no tiene aplicadas las migraciones del 7 de diciembre**: sigue la tabla `historias_clinicas` y la auditoría no acepta `SELECT` | Abierto solo en la base de desarrollo. El esquema portable ya las incluye: en una base nueva la prueba 9 da 2 funciones para el médico |
-| A2 | Confirmado en la pantalla: sede, EPS y especialidad del registro son **listas fijas inventadas** ("Sede Norte", "Sede Sur"…) que no vienen de la base y no se guardan | Abierto (decisión P6) |
+| A2 | Confirmado en la pantalla: sede, EPS y especialidad del registro son **listas fijas inventadas** ("Sede Norte", "Sede Sur"…) que no vienen de la base y no se guardan | **Resuelto (9 dic):** con la opción mínima de P6, el formulario pide solo documento, nombres, apellidos, teléfono y correo opcional; se quitaron contacto de emergencia, sede, EPS, especialidad y el botón ADRES |
 
 ### 8.3 Archivos modificados
 

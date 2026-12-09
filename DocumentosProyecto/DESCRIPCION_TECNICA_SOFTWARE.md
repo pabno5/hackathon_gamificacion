@@ -361,11 +361,18 @@ La API reenvía al chatbot la subida y eliminación de PDF, con el secreto inter
 
 ---
 
-## 9. Pacientes: diferencia con los requerimientos
+## 9. Pacientes: datos mínimos (punto P6)
 
-La versión 2 de los requerimientos indica que la plataforma **no registra pacientes**, porque los datos del paciente viven en el sistema de la clínica. La rama **conserva el registro de pacientes**: el formulario de citas pide nombres, documento, correo, teléfono, contacto de emergencia, sede, EPS y especialidad, y el médico también puede registrar pacientes.
+La versión 2 de los requerimientos indica que la plataforma **no registra pacientes**, porque sus datos viven en el sistema de la clínica. Para agendar y avisar, una cita igual necesita identificar a la persona. Por eso el equipo propuso guardar solo lo mínimo (punto P6).
 
-Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos): guardar solo los datos mínimos para agendar y avisar, o tomarlos del sistema de la clínica cuando exista la integración.
+**Aplicado el 9 de diciembre de 2026, pendiente de confirmar por la clínica:**
+- El formulario de paciente nuevo pide documento (tipo y número), nombres, apellidos y teléfono, todos obligatorios, y correo opcional.
+- La sede, la especialidad y el médico se eligen al agendar, con los datos reales de la base.
+- Se retiraron del formulario el contacto de emergencia, la sede, la EPS y la especialidad: salían de listas fijas, incluían sedes que no existen y no se guardaban. También se retiró el botón ADRES, que solo mostraba un aviso.
+
+La API sigue aceptando teléfono y correo como opcionales, por compatibilidad con la integración de llamadas; el teléfono obligatorio lo exige el formulario. La tabla `personas` conserva columnas que el portal ya no usa (`fecha_nacimiento`, `direccion`, `telefono_emergencia`). Cuando exista la integración con el sistema de la clínica, estos datos se tomarán de allí.
+
+Falta definir con la clínica cómo se registra la autorización del paciente para el tratamiento de sus datos (Ley 1581 de 2012). También se necesitará para los avisos por WhatsApp (NOT-05).
 
 ---
 
@@ -475,7 +482,7 @@ La guía del backend para desarrollo está en `backend/README.md`.
 
 | Hallazgo | Acción |
 |---|---|
-| El registro de pacientes contradice la versión 2 de los requerimientos | Definir con la clínica (sección 9) |
+| Datos mínimos del paciente aplicados por el equipo (sección 9) | Confirmar con la clínica y definir el registro de la autorización de tratamiento de datos |
 | Las funciones de los commits que no llegaron a la versión final (sección 2.2) | Rehacerlas sobre la estructura actual si se necesitan |
 | El adjunto de documentos en citas no está implementado: el campo está oculto (`PERMITIR_ADJUNTO` en `CitaModal.jsx`) | Implementar el almacenamiento si la clínica lo necesita |
 | Notificaciones (WhatsApp y correo) no implementadas | Desarrollar según los requerimientos NOT-01 a NOT-06 |
@@ -493,7 +500,7 @@ La guía del backend para desarrollo está en `backend/README.md`.
 
 - Aplicar las tres migraciones del 7 de diciembre en la base de desarrollo (hoy todavía tiene la tabla de historias clínicas y las 22 funciones de gamificación activas), con respaldo previo.
 - Desplegar en el VPS de Oracle (sección 11.4): obtener la máquina, preparar el servidor, levantar la pila, configurar las copias externas y el monitoreo, y hacer las pruebas de uso. Pendientes del equipo: llave de Groq, subdominio, cuenta de servicio de Google Calendar y llave de cifrado de las copias.
-- Resolver el registro de pacientes (sección 9).
+- Confirmar con la clínica los datos mínimos del paciente y la autorización de tratamiento de datos (sección 9).
 - Integración con el sistema de historias clínicas (INT-01 a INT-04), pendiente de información.
 - Notificaciones por WhatsApp Business (NOT-01 a NOT-06).
 - Agente de voz: fuera de la entrega; solo se prepara el punto de conexión de citas.
