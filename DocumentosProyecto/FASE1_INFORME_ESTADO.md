@@ -183,7 +183,7 @@ Actualiza la sección 2 de `PLAN_DESPLIEGUE_VPS.md`.
 
 ## 6. Decisiones que siguen abiertas
 
-1. ~~**Datos de pacientes (P6):** qué campos se conservan. Afecta a A2 (C1 ya está corregido).~~ El equipo aplicó la opción mínima el 9 de diciembre; falta que la clínica la confirme.
+1. ~~**Datos de pacientes (P6):** qué campos se conservan. Afecta a A2 (C1 ya está corregido).~~ El equipo aplicó la opción mínima el 9 de diciembre.
 2. **Agenda del médico (P7):** si el médico agenda solo en su agenda o en la de cualquier médico.
 3. ~~**Correo saliente**~~ — Decidido: Gmail con contraseña de aplicación de la cuenta de Google nueva del proyecto. Configurado en el entorno local.
 4. **Recordatorios por correo:** en esta etapa o después.

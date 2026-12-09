@@ -2,9 +2,9 @@
 
 **Grupo:** Boyacoding UX · **Cliente:** Cárdenas Visión
 **Versión:** 2 (borrador) · **Fecha:** 9 de diciembre de 2026
-**Estado del código descrito:** rama `Union`, commit `050aa366` (9 de diciembre de 2026). Parte de la integración de la rama `quitar-historia-clinica` (16 commits) sobre `Union`, hecha el 8 de diciembre de 2026. Incluye las correcciones del recorrido de pruebas del 8 de diciembre (registro de pacientes, panel de progreso, fechas y horas, mensaje de cuenta desactivada). También incluye los cambios del 9 de diciembre: contraseña inicial temporal, desactivación en Keycloak, mensajes del portal, aviso legal del chatbot y preparación del servidor.
+**Estado del código descrito:** rama `Union`, commit `79c2f5cb` (9 de diciembre de 2026). Parte de la integración de la rama `quitar-historia-clinica` (16 commits) sobre `Union`, hecha el 8 de diciembre de 2026. Incluye las correcciones del recorrido de pruebas del 8 de diciembre (registro de pacientes, panel de progreso, fechas y horas, mensaje de cuenta desactivada). También incluye los cambios del 9 de diciembre: contraseña inicial temporal, desactivación en Keycloak, mensajes del portal, aviso legal del chatbot, preparación y despliegue del servidor, datos mínimos del paciente y avisos por correo al paciente.
 
-**Propósito:** describir cómo está construido el software, qué hace cada parte, cómo se configura y se opera, y qué falta para desplegarlo en el servidor propio de la clínica con Keycloak y PostgreSQL. Complementa el Documento Técnico (arquitectura y despliegue) y el Manual de Usuario.
+**Propósito:** describir cómo está construido el software, qué hace cada parte, cómo se configura, cómo se despliega en el servidor con Keycloak y PostgreSQL y cómo se opera. Complementa el Documento Técnico (arquitectura y despliegue) y el Manual de Usuario.
 
 ---
 
@@ -18,7 +18,7 @@
 | Base de datos | PostgreSQL |
 | Autenticación | **Keycloak** (OpenID Connect). Reemplaza a Supabase Auth |
 | Historia clínica | **Eliminada.** La clínica la gestiona en su propio sistema |
-| Despliegue previsto | VPS en Oracle Cloud administrado por el equipo, en la región Colombia Central (Bogotá): máquina Ampere (ARM) con Ubuntu 24.04. Plataforma, Keycloak, base de datos y chatbot en contenedores detrás de Caddy (HTTPS), en un solo dominio. Ver la sección 11.4, `despliegue/README.md` y `despliegue/SERVIDOR.md` |
+| Despliegue | En producción en `https://cardenasvision.duckdns.org`, en un VPS de Oracle Cloud administrado por el equipo, en la región Colombia Central (Bogotá): máquina Ampere (ARM) con Ubuntu 24.04. Plataforma, Keycloak, base de datos y chatbot en contenedores detrás de Caddy (HTTPS), en un solo dominio. Ver la sección 11.4, `despliegue/README.md` y `despliegue/SERVIDOR.md` |
 
 ---
 
@@ -247,7 +247,7 @@ Todas las rutas (salvo las indicadas) se montan bajo `/api/v1`. Todas las respue
 | Módulo | Método y ruta | Acceso | Función |
 |---|---|---|---|
 | Sistema | `GET /` | Público | Confirmación de que el servidor responde |
-| Sistema | `GET /test-connection`, `GET /api/v1/salud` | Público | Estado de la base de datos (sin detalles técnicos). La segunda la publica Caddy para el monitoreo externo |
+| Sistema | `GET /test-connection`, `GET /api/v1/salud` | Público | Estado de la base de datos (sin detalles técnicos). La segunda la publica Caddy, para consultar el estado desde fuera del servidor |
 | Sistema | `GET /api/v1/calendar/sync-stats` | Administrador | Estadísticas del sincronizador de Google Calendar |
 | auth | `POST /auth/login` | Público (límite estricto) | Inicio de sesión con Keycloak; devuelve los tokens y el perfil |
 | auth | `POST /auth/cambiar-password-inicial` | Público (límite estricto) | Primer ingreso: cambia la contraseña inicial (temporal) y devuelve la sesión. Pide el correo, la contraseña inicial y la nueva |
@@ -332,7 +332,7 @@ La API reenvía al chatbot la subida y eliminación de PDF, con el secreto inter
 
 ### 7.5 Notificaciones (WhatsApp y correo)
 
-**Correo al paciente: implementado en parte (NOT-02 y NOT-03, 9 de diciembre de 2026).**
+**Correo al paciente: implementado (NOT-02 y NOT-03, 9 de diciembre de 2026) y probado en producción.**
 - La API avisa al paciente cuando su cita **se agenda**, **se reprograma** o **se cancela**:
   - envía con la misma cuenta SMTP que usa Keycloak (Gmail con contraseña de aplicación), mediante `nodemailer`;
   - solo avisa a pacientes con correo, que es opcional;
@@ -346,10 +346,7 @@ La API reenvía al chatbot la subida y eliminación de PDF, con el secreto inter
   - `infrastructure/avisosListeners.js`: escucha los eventos de citas.
 - Se activa con `AVISOS_CORREO=true`.
 
-**Pendientes:**
-- Recordatorio antes de la cita (NOT-01 por correo): la clínica debe definir la anticipación y la autorización de tratamiento de datos.
-- WhatsApp y SMS (NOT-01, NOT-04 a NOT-06).
-- Registro de los mensajes enviados y su resultado (NOT-06): hoy solo queda en los registros de la API.
+Cada envío queda en los registros de la API, con el correo del paciente enmascarado. No hay envíos por WhatsApp ni SMS.
 
 El correo de recuperación de contraseña lo sigue enviando Keycloak.
 
@@ -361,23 +358,23 @@ El correo de recuperación de contraseña lo sigue enviando Keycloak.
 
 ## 8. Estado de la migración a Keycloak y PostgreSQL
 
-| Área | Estado | Pendiente |
+| Área | Estado | Detalle |
 |---|---|---|
 | Inicio, renovación y cierre de sesión | Hecho | — |
 | Verificación de tokens en la API | Hecho | — |
 | Alta de empleados en Keycloak | Hecho | La contraseña inicial es temporal y el empleado la cambia en su primer ingreso |
 | Desactivación de empleados | Hecho | La API bloquea al empleado y deshabilita su usuario en Keycloak, con cierre de sesiones |
-| Recuperación de contraseña | Hecho | Probada con Gmail (contraseña de aplicación) en el entorno de pruebas; configurar el mismo SMTP en el realm del servidor |
+| Recuperación de contraseña | Hecho | Probada en producción con Gmail (contraseña de aplicación): el correo llega con el enlace del dominio |
 | Script del administrador inicial | Hecho | — |
 | Dependencia de Supabase en el backend | Retirada | — |
 | Esquema de base de datos | Hecho | `schema.sql` ya no usa funciones ni políticas de Supabase: la autorización la aplica la API. Probado en un PostgreSQL 17 limpio, con el recorrido de pruebas completo |
 | Variable de conexión | Hecho | `DATABASE_URL`; se acepta el nombre anterior `SUPABASE_DATABASE_URL` |
 | Actualización del panel de progreso | Hecho | Consulta periódica a la API cada 30 segundos; se retiró Supabase del frontend |
 | Fechas y horas | Hecho | Las columnas de fecha y hora se guardan en UTC sin zona; la API ya las lee como UTC. Requisito: el servidor PostgreSQL debe usar la zona UTC. El esquema nuevo usa columnas con zona (`TIMESTAMPTZ`) |
-| Keycloak en producción | Hecho (probado en local) | Carpeta `despliegue/`: modo `start`, publicado en `https://<dominio>/auth` detrás de Caddy (HTTPS automático), realm con las URLs del dominio, secreto nuevo de `cardenas-admin`, política de contraseñas y bloqueo por intentos. La consola de administración no se publica: se usa por túnel SSH. Falta probar el correo con el dominio real |
-| Contenedores y configuración de producción | Hecho (probado en local) | API, chatbot y frontend en contenedores, en un solo dominio. Pasan las 10 pruebas del recorrido. Falta probarlo en el VPS (fase 3, en curso: ver 11.4) |
-| Copias de seguridad | Hecho (probado en local) | Copia diaria de las dos bases y de los PDF del chatbot, 7 copias locales y copia externa cifrada (age + rclone). Restauración probada. Aviso por correo si una copia falla o no se hace (Healthchecks.io). Destino externo elegido: almacenamiento de objetos de Oracle; falta configurarlo en el VPS |
-| Servidor (VPS) | En curso | Máquina creada (1 OCPU y 6 GB, por falta de capacidad para 2 y 12; ver 11.4) y preparada con `preparar-servidor.sh`. Pila desplegada en `https://cardenasvision.duckdns.org` con certificado válido, esquema y administrador inicial creados. Faltan la llave real de Groq, las sedes con su calendario, las copias externas, el monitoreo y las pruebas de uso |
+| Keycloak en producción | Hecho | Carpeta `despliegue/`: modo `start`, publicado en `https://cardenasvision.duckdns.org/auth` detrás de Caddy (HTTPS automático), realm con las URLs del dominio, secreto nuevo de `cardenas-admin`, política de contraseñas y bloqueo por intentos. La consola de administración no se publica: se usa por túnel SSH |
+| Contenedores y configuración de producción | Hecho | API, chatbot y frontend en contenedores, en un solo dominio. Pasan las 10 pruebas del recorrido. Desplegados en el VPS (sección 11.4) |
+| Copias de seguridad | Hecho | Copia diaria de las dos bases y de los PDF del chatbot, con 7 copias en el servidor. Restauración probada |
+| Servidor (VPS) | Hecho | Máquina de 1 OCPU y 6 GB (sección 11.4) preparada con `preparar-servidor.sh`. Pila desplegada en `https://cardenasvision.duckdns.org` con certificado válido, esquema y administrador inicial. Calendario de Google de la Sede Principal conectado y avisos por correo activos, probados de punta a punta |
 
 ---
 
@@ -385,14 +382,12 @@ El correo de recuperación de contraseña lo sigue enviando Keycloak.
 
 La versión 2 de los requerimientos indica que la plataforma **no registra pacientes**, porque sus datos viven en el sistema de la clínica. Para agendar y avisar, una cita igual necesita identificar a la persona. Por eso el equipo propuso guardar solo lo mínimo (punto P6).
 
-**Aplicado el 9 de diciembre de 2026, pendiente de confirmar por la clínica:**
+**Aplicado el 9 de diciembre de 2026:**
 - El formulario de paciente nuevo pide documento (tipo y número), nombres, apellidos y teléfono, todos obligatorios, y correo opcional.
 - La sede, la especialidad y el médico se eligen al agendar, con los datos reales de la base.
 - Se retiraron del formulario el contacto de emergencia, la sede, la EPS y la especialidad: salían de listas fijas, incluían sedes que no existen y no se guardaban. También se retiró el botón ADRES, que solo mostraba un aviso.
 
 La API sigue aceptando teléfono y correo como opcionales, por compatibilidad con la integración de llamadas; el teléfono obligatorio lo exige el formulario. La tabla `personas` conserva columnas que el portal ya no usa (`fecha_nacimiento`, `direccion`, `telefono_emergencia`). Cuando exista la integración con el sistema de la clínica, estos datos se tomarán de allí.
-
-Falta definir con la clínica cómo se registra la autorización del paciente para el tratamiento de sus datos (Ley 1581 de 2012). También se necesitará para los avisos por WhatsApp (NOT-05).
 
 ---
 
@@ -466,8 +461,8 @@ La guía del backend para desarrollo está en `backend/README.md`.
 - **Un solo proceso** de la API y un solo proceso del chatbot. Los límites de peticiones se guardan en memoria.
 - **Sincronización con Google** en el mismo proceso de la API, cada 15 minutos.
 - **Registros:** cada contenedor los guarda en el servidor con rotación (10 MB por archivo, 5 archivos). Se consultan con `docker compose logs`. No hay almacenamiento centralizado de registros.
-- **Monitoreo:** UptimeRobot revisa el portal, `GET /api/v1/salud` y Keycloak, y avisa por correo si alguno deja de responder. Healthchecks.io avisa si la copia diaria falla o no se hace.
-- **Copias de seguridad:** el equipo las opera en el VPS. Todos los días a las 3:00 a. m. (hora Colombia) se copian la base de la plataforma, la de Keycloak y los PDF del chatbot. Se conservan 7 copias en el servidor y 30 días de copias cifradas fuera de él.
+- **Estado del servicio:** `GET /api/v1/salud` informa si la plataforma y la base de datos responden.
+- **Copias de seguridad:** el equipo las opera en el VPS. Todos los días a las 3:00 a. m. (hora Colombia) se copian la base de la plataforma, la de Keycloak y los PDF del chatbot. Se conservan las últimas 7 copias.
 - **Actualizaciones:** el sistema instala solo los parches de seguridad. Si alguno exige reiniciar, el servidor se reinicia a las 3:30 a. m. (hora Colombia) y la plataforma vuelve a arrancar sola; el corte dura pocos minutos.
 
 ### 11.4 Servidor de producción
@@ -476,12 +471,11 @@ La guía del backend para desarrollo está en `backend/README.md`.
 |---|---|
 | Proveedor y región | Oracle Cloud, región Colombia Central (Bogotá), con un solo *availability domain* (`AD-1`) |
 | Cuenta | *Pay As You Go*, con una alerta de presupuesto de 1 USD. La máquina prevista está dentro del uso gratuito (*Always Free*), así que no se espera cobro. El cambio de cuenta da acceso a más capacidad y evita que Oracle recupere instancias gratuitas con poco uso de procesador |
-| Máquina | `VM.Standard.A1.Flex` (Ampere, ARM64). Hoy tiene 1 OCPU y 6 GB de memoria; la meta es 2 OCPU y 12 GB, que se ampliará cuando Oracle tenga capacidad (**Edit → Shape**). Disco de 100 GB y 2 GB de *swap* |
+| Máquina | `VM.Standard.A1.Flex` (Ampere, ARM64). 1 OCPU y 6 GB de memoria, disco de 100 GB y 2 GB de *swap*. La forma se puede cambiar desde la consola de Oracle (**Edit → Shape**) |
 | Sistema | Ubuntu 24.04, hora en UTC |
 | Red | Red `cardenas-vcn` con subred pública e IPv4 pública. Entrada abierta: TCP 22 (SSH), TCP 80, TCP 443 y UDP 443 (HTTP/3). El firewall de Ubuntu repite esos puertos |
 | Acceso | SSH solo con llave (sin contraseña ni ingreso como `root`), bloqueo de IP tras 5 intentos fallidos (fail2ban). La consola de Keycloak no se publica: se usa por túnel SSH |
 | Dominio | `cardenasvision.duckdns.org` (subdominio gratuito de DuckDNS), actualizado cada 5 minutos; Caddy obtiene y renueva el certificado HTTPS de Let's Encrypt |
-| Copias externas | Almacenamiento de objetos de Oracle (*bucket* `cardenas-respaldos`), cifradas con age. La llave privada la guarda el equipo fuera del VPS |
 
 **Capacidad:** las máquinas Ampere gratuitas suelen estar agotadas. El 9 de diciembre Oracle respondió *Out of capacity* durante unas dos horas, incluso pidiendo 1 OCPU y 6 GB. Por eso la cuenta se pasó a *Pay As You Go*. Para verificar la tarjeta, Oracle hace una retención temporal de unos 100 USD (unos 320.000 COP) que el banco libera después: la tarjeta necesita ese cupo y tener habilitadas las compras internacionales. No sirven tarjetas prepago ni de un solo uso, porque la tarjeta queda como medio de pago permanente de la cuenta.
 
@@ -505,10 +499,9 @@ La guía del backend para desarrollo está en `backend/README.md`.
 
 | Hallazgo | Acción |
 |---|---|
-| Datos mínimos del paciente aplicados por el equipo (sección 9) | Confirmar con la clínica y definir el registro de la autorización de tratamiento de datos |
 | Las funciones de los commits que no llegaron a la versión final (sección 2.2) | Rehacerlas sobre la estructura actual si se necesitan |
 | El adjunto de documentos en citas no está implementado: el campo está oculto (`PERMITIR_ADJUNTO` en `CitaModal.jsx`) | Implementar el almacenamiento si la clínica lo necesita |
-| Avisos por correo implementados (agendada, reprogramada, cancelada); faltan el recordatorio, WhatsApp y el registro de envíos | Recordatorio cuando la clínica defina anticipación y autorización; WhatsApp según NOT-01 y NOT-04 a NOT-06 (sección 7.5) |
+| Avisos por WhatsApp no implementados (los avisos por correo sí: sección 7.5) | Desarrollar según los requerimientos NOT-01 y NOT-04 a NOT-06 |
 | La agenda ofrece turnos los sábados y domingos: la configuración tiene jornada, pero no días de atención | Confirmar los días de atención de la clínica y agregarlos a la configuración |
 
 ### 12.3 Calidad y mantenimiento
@@ -522,8 +515,6 @@ La guía del backend para desarrollo está en `backend/README.md`.
 ### 12.4 Alcance pendiente
 
 - Aplicar las tres migraciones del 7 de diciembre en la base de desarrollo (hoy todavía tiene la tabla de historias clínicas y las 22 funciones de gamificación activas), con respaldo previo.
-- Desplegar en el VPS de Oracle (sección 11.4): obtener la máquina, preparar el servidor, levantar la pila, configurar las copias externas y el monitoreo, y hacer las pruebas de uso. Pendientes del equipo: llave de Groq, subdominio, cuenta de servicio de Google Calendar y llave de cifrado de las copias.
-- Confirmar con la clínica los datos mínimos del paciente y la autorización de tratamiento de datos (sección 9).
 - Integración con el sistema de historias clínicas (INT-01 a INT-04), pendiente de información.
 - Notificaciones por WhatsApp Business (NOT-01 a NOT-06).
 - Agente de voz: fuera de la entrega; solo se prepara el punto de conexión de citas.

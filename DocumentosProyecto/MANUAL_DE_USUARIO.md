@@ -26,7 +26,7 @@ Los pacientes **no** tienen cuenta ni acceden al portal. La página pública de 
 
 - Necesita un **usuario y una contraseña** que le entregue el administrador de la clínica. Si no tiene uno, pídalo a quien administre el sistema.
 - Use un computador o un celular con un navegador actualizado: Chrome, Edge, Firefox o Safari.
-- El portal se abre en la dirección que le indique la clínica, con la palabra **/portal** en la ruta. La dirección definitiva está por definir. Siempre empieza por `https://` y el navegador muestra el candado de conexión segura.
+- El portal se abre en **https://cardenasvision.duckdns.org/portal**. El navegador muestra el candado de conexión segura.
 
 ### 1.2 Disponibilidad y copias de seguridad
 
