@@ -7,6 +7,7 @@ import 'react-big-calendar/lib/css/react-big-calendar.css';
 import { citasAPI, medicosAPI, sedesAPI } from '../../service/api';
 import { notifyClick } from '../../lib/progressTracker';
 import CitaModal from './CitaModal';
+import { toast } from 'sonner@2.0.3';
 import './CitasCalendar.css';
 
 moment.locale('es');
@@ -52,7 +53,7 @@ const CitasCalendar = () => {
       }
     } catch (error) {
       console.error('Error al cargar citas:', error);
-      alert('Error al cargar las citas');
+      toast.error('Error al cargar las citas');
     } finally {
       setLoading(false);
     }
@@ -112,7 +113,7 @@ const CitasCalendar = () => {
         // Actualizar (sin soporte de archivo por ahora)
         const response = await citasAPI.update(selectedCita.id_cita, citaData);
         if (response.data.success) {
-          alert('Cita actualizada exitosamente');
+          toast.success('Cita actualizada exitosamente');
           loadCitas();
         }
       } else {
@@ -122,7 +123,7 @@ const CitasCalendar = () => {
           const mensaje = file
             ? 'Cita creada exitosamente con documento adjunto'
             : 'Cita creada exitosamente';
-          alert(mensaje);
+          toast.success(mensaje);
 
           // Gamificación: agendar presencial (R-04) o callcenter (R-05)
           try {
@@ -137,7 +138,7 @@ const CitasCalendar = () => {
     } catch (error) {
       console.error('Error al guardar cita:', error);
       // `data.error` es un objeto { code, message }: mostrarlo directo daba "[object Object]".
-      alert(error.response?.data?.message || 'Error al guardar la cita');
+      toast.error(error.response?.data?.message || 'Error al guardar la cita');
     }
   };
 
@@ -146,14 +147,14 @@ const CitasCalendar = () => {
     const motivo = window.prompt('Motivo de la cancelación (obligatorio):');
     if (motivo === null) return; // usuario canceló el diálogo
     if (!motivo || motivo.trim().length < 3) {
-      alert('El motivo de cancelación es obligatorio (mínimo 3 caracteres).');
+      toast.error('El motivo de cancelación es obligatorio (mínimo 3 caracteres).');
       return;
     }
 
     try {
       const response = await citasAPI.cancelar(id_cita, motivo.trim());
       if (response.data.success) {
-        alert('Cita cancelada exitosamente');
+        toast.success('Cita cancelada exitosamente');
 
         // Gamificación: cancelar cita con motivo (R-07)
         try { notifyClick('R-07'); } catch { /* noop */ }
@@ -164,7 +165,7 @@ const CitasCalendar = () => {
       }
     } catch (error) {
       console.error('Error al cancelar cita:', error);
-      alert(error.response?.data?.message || 'Error al cancelar la cita');
+      toast.error(error.response?.data?.message || 'Error al cancelar la cita');
     }
   };
 

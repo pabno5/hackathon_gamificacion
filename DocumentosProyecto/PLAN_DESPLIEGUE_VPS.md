@@ -81,12 +81,12 @@ La lista definitiva sale de la fase 1. Esto es lo que ya sabemos.
 | ~~Contraseña inicial (Documento técnico §4.3)~~ | Es temporal: el empleado la cambia en el primer ingreso | **Hecho** (9 dic, ver 2.4) |
 | P6 Pacientes con datos mínimos | Se guarda el formulario completo | Decidir qué campos se conservan |
 | ~~Búsqueda de pacientes por tipo y número~~ | Se busca por número | **Descartado**: el documento es único por número (ver 2.4) |
-| Mensajes emergentes de inicio y cierre de sesión | Se perdieron en la integración | Rehacer |
-| Campo de archivo adjunto en citas | No guarda nada | Ocultarlo |
+| ~~Mensajes emergentes de inicio y cierre de sesión~~ | Rehechos | **Hecho** (9 dic, ver 2.4) |
+| ~~Campo de archivo adjunto en citas~~ | Oculto | **Hecho** (9 dic, ver 2.4) |
 | CIT-11 Recordatorios por correo | No implementados | Confirmar si entran en esta etapa o se posponen con WhatsApp |
 | NF-06 HTTPS, NF-14 copias, monitoreo (Documento técnico §11) | Dependen del despliegue | Se resuelven en 2.1 y en la fase 3 |
-| `backend/README.md` | Describe Firebase | Reescribir |
-| Dependencias del frontend con versión `*` | Sin fijar | Fijar versiones |
+| ~~`backend/README.md`~~ | Reescrito | **Hecho** (9 dic, ver 2.4) |
+| ~~Dependencias del frontend con versión `*`~~ | Fijadas | **Hecho** (9 dic, ver 2.4) |
 | Tabla `documentos` sin uso | ~~Sobra en el esquema~~ | **Hecho**: retirada del esquema nuevo |
 
 ### 2.3 Para evaluar (no bloquean el despliegue)
@@ -114,6 +114,8 @@ La lista definitiva sale de la fase 1. Esto es lo que ya sabemos.
 | 9 dic | Desactivar en Keycloak (A5) | Al desactivar a un empleado, la API también deshabilita su usuario en Keycloak y cierra sus sesiones; al reactivarlo, lo habilita. Si Keycloak falla, el cambio en la base se revierte. Un empleado desactivado sigue viendo "Tu cuenta está desactivada" (M4). Keycloak indica que la cuenta está deshabilitada aunque la contraseña sea incorrecta: alguien que pruebe un correo sabría que es de un empleado desactivado. Se acepta porque la información es poca y el límite de intentos frena las pruebas masivas |
 | 9 dic | Contraseña inicial temporal (A4) | El empleado nuevo se crea con contraseña temporal. En su primer ingreso, el portal le pide una contraseña nueva en la misma pantalla (`POST /auth/cambiar-password-inicial`) y entra; la inicial deja de servir. La API comprueba la contraseña inicial con Keycloak antes de cambiarla y aplica la política (8 caracteres, distinta del correo y de la inicial). El administrador inicial (`create-admin.js`) conserva una contraseña definitiva |
 | 9 dic | Prueba | En la pila de despliegue local: 16 comprobaciones del flujo (pedir el cambio, rechazar la contraseña actual equivocada, la igual al correo y la igual a la inicial, entrar con la nueva, desactivar con cierre de sesiones, reactivar) y el recorrido completo de 10 pruebas pasan. En el navegador, el primer ingreso pide la contraseña nueva, rechaza una confirmación distinta y entra al portal. Backend: 60 de 60 pruebas |
+| 9 dic | Mensajes y aviso legal | El portal vuelve a mostrar "Sesión iniciada" y "Sesión cerrada", y los avisos de la agenda (cita creada, actualizada o cancelada, errores) salen como notificaciones en lugar de ventanas del navegador. Las dos ventanas del chatbot muestran el aviso legal (BOT-06, M7): apoyo administrativo, no reemplaza el criterio médico |
+| 9 dic | Limpieza | El campo de archivo adjunto de citas queda oculto, porque la API no guarda archivos; las citas antiguas que tengan un enlace lo siguen mostrando. `backend/README.md` reescrito (PostgreSQL, Keycloak, migraciones, primer administrador, pruebas) y retirado `backend/SUPABASE_SETUP.txt`, que describía Supabase y Firebase. `clsx`, `motion` y `tailwind-merge` fijados en las versiones instaladas |
 | 8 dic | Prueba | La pila completa en local (`DOMINIO=localhost`), por HTTPS a través de Caddy: pasan las 10 pruebas del recorrido, incluida la 10 (subir, listar y borrar un PDF del chatbot). El portal compilado funciona en el navegador: ingreso, panel de inicio y agenda, sin errores en la consola. La consulta pública del chatbot busca en los PDF; la respuesta del modelo queda pendiente de la llave real de Groq. Caddy devuelve 404 en la administración del chatbot, en su documentación y en la consola de Keycloak. `migrate.js` corre dentro del contenedor de la API |
 
 **Documento único por número (8 de diciembre):** por decisión del equipo: en Colombia un número de documento no se repite entre tipos (la TI y la CC de una persona comparten número), el documento es único por número sin importar el tipo. La API ya validaba así; se corrigió el esquema, que permitía repetir el número con otro tipo. Para cambiar de TI a CC al cumplir 18 años se edita el tipo del mismo registro. La migración `2026-12-09_documento_unico_por_numero.sql` lo aplica en bases que tenían la regla por tipo; si encuentra un número repetido, falla sin cambiar nada (probado). La instalación nueva ya la trae. Backend: 53 de 53 pruebas.

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { MessageCircle, X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { AVISO_CHATBOT } from "../lib/chatbot";
 
 export function ChatBot() {
   const [isOpen, setIsOpen] = useState(false);
@@ -126,6 +127,7 @@ export function ChatBot() {
                   Enviar
                 </button>
               </div>
+              <p className="text-[11px] leading-snug text-gray-500 mt-2">{AVISO_CHATBOT}</p>
             </div>
           </motion.div>
         )}

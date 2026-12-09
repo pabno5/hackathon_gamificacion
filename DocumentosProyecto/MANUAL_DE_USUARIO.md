@@ -71,6 +71,7 @@ El enlace vence en una hora. Si vence, repita el proceso.
 ### 2.3 Sesión y cierre de sesión
 
 - La sesión se renueva sola mientras usa el portal. Si deja de usarlo por mucho tiempo, el sistema le pedirá ingresar de nuevo.
+- Al ingresar y al salir, el portal muestra un aviso breve en una esquina de la pantalla ("Sesión iniciada", "Sesión cerrada"). Los resultados de guardar, cambiar o cancelar citas también aparecen así.
 - Para salir, presione **Cerrar sesión** en el encabezado del portal.
 
 ---
@@ -180,7 +181,6 @@ En **Agenda**, presione **+ Nueva Cita** o haga clic en un espacio libre. Comple
 | Motivo | No | Breve descripción de la consulta |
 | Estado | No | Por defecto, **Pendiente** |
 | Observaciones | No | Notas internas |
-| Tipo de documento y Archivo | No | Hoy el formulario permite adjuntar un archivo, pero **no se guarda** todavía. No lo use |
 
 Presione **Guardar**.
 
@@ -238,7 +238,7 @@ Los visitantes de la página pública pueden preguntar al asistente virtual, **C
 
 - Responde con base en los documentos que la clínica carga en el sistema.
 - Si no tiene información sobre la pregunta, indica que el visitante debe comunicarse directamente con la clínica.
-- Como apoyo administrativo, **no reemplaza el criterio médico**.
+- Como apoyo administrativo, **no reemplaza el criterio médico**. Este aviso aparece siempre debajo del cuadro de mensajes.
 - Cada conexión puede hacer hasta **20 consultas por minuto**. Si supera el límite, el asistente le pide esperar un momento.
 
 ### 9.1 Actualizar los documentos del chatbot (administrador)

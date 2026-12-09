@@ -4,6 +4,11 @@ import { agendaAPI, personasAPI } from '../../service/api';
 import './CitaModal.css';
 import { toast } from 'sonner@2.0.3';
 
+// El adjunto de documentos todavía no se guarda (la API de citas no recibe
+// archivos): la carga queda oculta hasta implementar el almacenamiento. Las
+// citas antiguas que ya tengan un enlace lo siguen mostrando.
+const PERMITIR_ADJUNTO = false;
+
 // Fecha/hora locales (sin toISOString: desplazaría la hora a UTC)
 const localFecha = (d) => {
   const pad = (n) => String(n).padStart(2, '0');
@@ -513,10 +518,11 @@ const CitaModal = ({ cita, medicos, sedes = [], onSave, onDelete, onClose }) => 
           </div>
 
           {/* Sección de documento opcional */}
+          {(PERMITIR_ADJUNTO || filePreview?.existing) && (
           <div className="document-section">
-            <h4>📎 Documento Adjunto (Opcional)</h4>
-            
-            {!cita?.id_cita && (
+            <h4>📎 Documento Adjunto{PERMITIR_ADJUNTO ? ' (Opcional)' : ''}</h4>
+
+            {PERMITIR_ADJUNTO && !cita?.id_cita && (
               <>
                 <div className="form-group">
                   <label htmlFor="tipo_documento">Tipo de Documento</label>
@@ -590,6 +596,7 @@ const CitaModal = ({ cita, medicos, sedes = [], onSave, onDelete, onClose }) => 
               </div>
             )}
           </div>
+          )}
 
           <div className="modal-actions">
             {cita?.id_cita && (

@@ -50,7 +50,7 @@ export default function LoginForm() {
     setEnviando(true);
     try {
       await cambiarPasswordInicial(correo, contrasena, nueva);
-      toast.success("Contraseña actualizada.");
+      toast.success("Contraseña actualizada. Sesión iniciada");
       await refresh();
       navigate("/portal");
     } catch (err) {
@@ -73,6 +73,7 @@ export default function LoginForm() {
     try {
       const auth = await login(correo, contrasena);
       if (auth === true) {
+        toast.success("Sesión iniciada");
         await refresh();
         navigate("/portal");
         return;

@@ -457,7 +457,7 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 |---|---|
 | El registro de pacientes contradice la versión 2 de los requerimientos | Definir con la clínica (sección 9) |
 | Las funciones de los commits que no llegaron a la versión final (sección 2.2) | Rehacerlas sobre la estructura actual si se necesitan |
-| El campo de archivo adjunto de citas no guarda el archivo | Ocultarlo o implementar el almacenamiento |
+| El adjunto de documentos en citas no está implementado: el campo está oculto (`PERMITIR_ADJUNTO` en `CitaModal.jsx`) | Implementar el almacenamiento si la clínica lo necesita |
 | Notificaciones (WhatsApp y correo) no implementadas | Desarrollar según los requerimientos NOT-01 a NOT-06 |
 | La agenda ofrece turnos los sábados y domingos: la configuración tiene jornada, pero no días de atención | Confirmar los días de atención de la clínica y agregarlos a la configuración |
 

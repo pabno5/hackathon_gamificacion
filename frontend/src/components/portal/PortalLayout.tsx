@@ -54,6 +54,7 @@ export default function PortalLayout() {
 
   const handleLogout = async () => {
     await logout();
+    toast.success("Sesión cerrada");
     navigate("/");
   };
 

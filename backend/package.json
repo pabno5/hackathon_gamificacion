@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "Backend Clínica Cárdenas Visión — Supabase PostgreSQL + Supabase Auth",
+  "description": "API del portal de empleados de Clínica Cárdenas Visión — PostgreSQL + Keycloak",
   "main": "server.js",
   "scripts": {
     "test": "node --test",
@@ -9,8 +9,8 @@
     "dev": "nodemon server.js"
   },
   "keywords": [
-    "supabase",
     "postgresql",
+    "keycloak",
     "express"
   ],
   "author": "",

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Send } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import { AVISO_CHATBOT } from "../lib/chatbot";
 
 interface Message {
   id: number;
@@ -174,6 +175,7 @@ export function AppointmentChatSection() {
                   <Send className="w-5 h-5" />
                 </Button>
               </div>
+              <p className="text-xs text-gray-500 mt-3">{AVISO_CHATBOT}</p>
             </div>
           </div>
         </div>

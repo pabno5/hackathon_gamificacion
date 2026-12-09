@@ -59,15 +59,15 @@ Las secciones 2 a 4 salen de leer el código y de pruebas puntuales sin base de 
 | M4 | Un empleado desactivado ve "no está vinculado como empleado" al intentar ingresar | **Corregido**: la API responde con los códigos `EMPLEADO_DESACTIVADO` y `EMPLEADO_NO_VINCULADO`, y el inicio de sesión muestra "Tu cuenta está desactivada…" |
 | M5 | No existen Dockerfiles ni configuración de producción; solo el compose de Keycloak para desarrollo | **Resuelto** (8 dic): carpeta `despliegue/` |
 | M6 | Dependencias del chatbot: `pandas 2.0.0` no tiene paquetes para Python 3.12; `faiss-cpu 1.7.4` debe verificarse en ARM; `python-multipart 0.0.9` tiene una vulnerabilidad conocida | **Resuelto** (8 dic): contenedor con Python 3.11 y dependencias actualizadas. En ARM64 (emulado en el equipo de desarrollo) todas las dependencias instalan con paquetes para aarch64, incluidos torch y faiss-cpu; falta terminar la imagen y probar que arranca (se repite el 9 de diciembre) |
-| M7 | Falta el aviso legal del chatbot ("no reemplaza el criterio médico", BOT-06) | Agregarlo en las dos ventanas del chatbot |
+| M7 | Falta el aviso legal del chatbot ("no reemplaza el criterio médico", BOT-06) | **Corregido** (9 dic): aparece en las dos ventanas del chatbot |
 | M8 | Cuatro commits del 7 de diciembre no llegaron a la versión final (mensajes de sesión, búsqueda por tipo de documento, proveedor de pacientes, README) | Rehacer lo que se necesite (A6, M4, README) |
 
 ### 2.4 Bajos
 
-- El campo de archivo adjunto en citas no guarda nada.
+- ~~El campo de archivo adjunto en citas no guarda nada.~~ **Oculto** (9 dic).
 - La tabla `documentos` sigue en el esquema sin uso.
-- `backend/README.md` describe Firebase.
-- Dependencias del frontend con versión `*`: `clsx`, `motion`, `tailwind-merge`.
+- ~~`backend/README.md` describe Firebase.~~ **Reescrito** (9 dic).
+- ~~Dependencias del frontend con versión `*`: `clsx`, `motion`, `tailwind-merge`.~~ **Fijadas** (9 dic).
 - Paquete del frontend de 1,2 MB e imágenes de la portada de 1,3 a 1,6 MB.
 
 ### 2.5 Lo que se revisó y está bien
@@ -114,7 +114,7 @@ Ni el backend ni el frontend usan ya la librería de Supabase.
 | GAM-01 a GAM-07 | Cumple | El tiempo real del panel falla (A1) |
 | GAM-08, GAM-09 | No | Punto P2 sin decidir |
 | BOT-01 a BOT-05 | Cumple | |
-| BOT-06 Aviso legal | No | M7 |
+| BOT-06 Aviso legal | Sí (9 dic) | M7 |
 | BOT-07 Registro de conversaciones | No | |
 | INT-01 a INT-04 Integración con el sistema de la clínica | No | Sin información del sistema |
 | NOT-01 a NOT-06 Notificaciones | No | WhatsApp pospuesto; correo por decidir |
