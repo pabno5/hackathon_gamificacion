@@ -200,8 +200,16 @@ funciona y la sincronización queda apagada.
 docker compose up -d --build
 ```
 
-La primera construcción tarda de 20 a 30 minutos (el chatbot es la más pesada).
-Esta construcción en el VPS es también la prueba definitiva del chatbot en ARM64.
+En el VPS de 1 OCPU, la primera construcción tardó unos 6 minutos (el chatbot es
+la más pesada: imagen de 2,2 GB) y el chatbot funcionó en ARM64. Para correrla
+sin depender de la sesión SSH:
+`nohup docker compose up -d --build > ~/compose-up.log 2>&1 &` y revisar
+`docker compose ps`.
+
+Si todavía no hay llave de Groq, ponga un valor provisional en `GROQ_API_KEY`
+(por ejemplo `pendiente`): todo arranca y el chatbot busca en los PDF, pero no
+responde con el modelo. Con la llave real: `bash servidor/poner-secreto.sh .env
+GROQ_API_KEY` y `docker compose up -d chatbot`.
 
 ```sh
 docker compose ps

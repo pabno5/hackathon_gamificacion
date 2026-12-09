@@ -357,7 +357,7 @@ La API reenvía al chatbot la subida y eliminación de PDF, con el secreto inter
 | Keycloak en producción | Hecho (probado en local) | Carpeta `despliegue/`: modo `start`, publicado en `https://<dominio>/auth` detrás de Caddy (HTTPS automático), realm con las URLs del dominio, secreto nuevo de `cardenas-admin`, política de contraseñas y bloqueo por intentos. La consola de administración no se publica: se usa por túnel SSH. Falta probar el correo con el dominio real |
 | Contenedores y configuración de producción | Hecho (probado en local) | API, chatbot y frontend en contenedores, en un solo dominio. Pasan las 10 pruebas del recorrido. Falta probarlo en el VPS (fase 3, en curso: ver 11.4) |
 | Copias de seguridad | Hecho (probado en local) | Copia diaria de las dos bases y de los PDF del chatbot, 7 copias locales y copia externa cifrada (age + rclone). Restauración probada. Aviso por correo si una copia falla o no se hace (Healthchecks.io). Destino externo elegido: almacenamiento de objetos de Oracle; falta configurarlo en el VPS |
-| Servidor (VPS) | En curso | Máquina creada (1 OCPU y 6 GB, por falta de capacidad para 2 y 12; ver 11.4) y preparada con `preparar-servidor.sh`. Faltan el subdominio, las variables, levantar la pila, las copias externas y el monitoreo |
+| Servidor (VPS) | En curso | Máquina creada (1 OCPU y 6 GB, por falta de capacidad para 2 y 12; ver 11.4) y preparada con `preparar-servidor.sh`. Pila desplegada en `https://cardenasvision.duckdns.org` con certificado válido, esquema y administrador inicial creados. Faltan la llave real de Groq, las sedes con su calendario, las copias externas, el monitoreo y las pruebas de uso |
 
 ---
 
@@ -450,7 +450,7 @@ La guía del backend para desarrollo está en `backend/README.md`.
 | Sistema | Ubuntu 24.04, hora en UTC |
 | Red | Red `cardenas-vcn` con subred pública e IPv4 pública. Entrada abierta: TCP 22 (SSH), TCP 80, TCP 443 y UDP 443 (HTTP/3). El firewall de Ubuntu repite esos puertos |
 | Acceso | SSH solo con llave (sin contraseña ni ingreso como `root`), bloqueo de IP tras 5 intentos fallidos (fail2ban). La consola de Keycloak no se publica: se usa por túnel SSH |
-| Dominio | Subdominio gratuito de DuckDNS, actualizado cada 5 minutos; Caddy obtiene el certificado HTTPS |
+| Dominio | `cardenasvision.duckdns.org` (subdominio gratuito de DuckDNS), actualizado cada 5 minutos; Caddy obtiene y renueva el certificado HTTPS de Let's Encrypt |
 | Copias externas | Almacenamiento de objetos de Oracle (*bucket* `cardenas-respaldos`), cifradas con age. La llave privada la guarda el equipo fuera del VPS |
 
 **Capacidad:** las máquinas Ampere gratuitas suelen estar agotadas. El 9 de diciembre Oracle respondió *Out of capacity* durante unas dos horas, incluso pidiendo 1 OCPU y 6 GB. Por eso la cuenta se pasó a *Pay As You Go*. Para verificar la tarjeta, Oracle hace una retención temporal de unos 100 USD (unos 320.000 COP) que el banco libera después: la tarjeta necesita ese cupo y tener habilitadas las compras internacionales. No sirven tarjetas prepago ni de un solo uso, porque la tarjeta queda como medio de pago permanente de la cuenta.
