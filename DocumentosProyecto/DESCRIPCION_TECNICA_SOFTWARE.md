@@ -2,7 +2,7 @@
 
 **Grupo:** Boyacoding UX · **Cliente:** Cárdenas Visión
 **Versión:** 2 (borrador) · **Fecha:** 8 de diciembre de 2026
-**Estado del código descrito:** rama `Union`, commit `6178cb8f`. Corresponde a la integración de la rama `quitar-historia-clinica` (16 commits) sobre `Union`, hecha el 8 de diciembre de 2026.
+**Estado del código descrito:** rama `Union`, commit `6178cb8f`, más las correcciones del recorrido de pruebas del 8 de diciembre de 2026 (registro de pacientes, panel de progreso, fechas y horas, mensaje de cuenta desactivada). Corresponde a la integración de la rama `quitar-historia-clinica` (16 commits) sobre `Union`, hecha el 8 de diciembre de 2026.
 
 **Propósito:** describir cómo está construido el software, qué hace cada parte, cómo se configura y se opera, y qué falta para desplegarlo en el servidor propio de la clínica con Keycloak y PostgreSQL. Complementa el Documento Técnico (arquitectura y despliegue) y el Manual de Usuario.
 
@@ -33,7 +33,8 @@
 | El médico agenda citas | El médico puede crear, cambiar y cancelar citas, y registrar pacientes al agendar |
 | Agendamiento con horarios reales | Nueva pantalla de agendamiento: fecha → horario → especialista → confirmar, basada en la disponibilidad real de la agenda |
 | Documento único por tipo | Un número de documento puede repetirse con tipos distintos (por ejemplo, CC y TI) |
-| Supabase opcional en el frontend | Solo se usa para la actualización en tiempo real del panel de progreso. Sin sus variables, la aplicación funciona y el panel no se actualiza solo |
+| Supabase retirado del frontend | El panel de progreso se actualiza consultando la API cada 30 segundos, con la página visible. Ya no depende de Supabase Realtime, que no recibía cambios con Keycloak |
+| Correcciones del recorrido de pruebas | El registro de pacientes nuevos desde Citas ya no falla con los campos opcionales en blanco. Las fechas y horas (última actividad, auditoría) ya no salen corridas 5 horas. La barra de progreso ya no muestra más de 100%. Un empleado desactivado ve un mensaje propio al intentar ingresar |
 | Keycloak para desarrollo | `keycloak/docker-compose.yml` y `keycloak/realm-cardenas.json` levantan un Keycloak local con el realm y los clientes |
 | Ajustes visuales | Correcciones de diseño en todas las pantallas del portal; el botón **Agendar** de la página pública baja a la sección del chat |
 | Documentos | Se agregaron a la carpeta `Documentos/` los checklists de pruebas y documentos de requerimientos (ver sección 12.1) |
@@ -125,7 +126,6 @@ Patrón de cada módulo: **repositorio** (consultas SQL) → **servicio** (regla
 | react-router-dom | ^7.9.5 | Rutas, incluidas las protegidas por rol |
 | vite, tailwindcss | ^6.4.6, ^4.1.3 | Compilación, servidor de desarrollo y estilos |
 | axios | ^1.13.1 | Cliente de la API, con interceptores de token y de errores |
-| @supabase/supabase-js | ^2.108.0 | Solo actualización en tiempo real del panel de progreso (opcional) |
 | react-big-calendar, moment | ^1.19.4 | Calendario de citas |
 | driver.js | ^1.4.0 | Guía de bienvenida (tour) |
 | sonner | ^2.0.3 | Mensajes emergentes |
@@ -342,12 +342,13 @@ La API reenvía al chatbot la subida y eliminación de PDF, con el secreto inter
 | Verificación de tokens en la API | Hecho | — |
 | Alta de empleados en Keycloak | Hecho | Decidir si el administrador sigue definiendo la contraseña o si Keycloak envía un correo para que el empleado la defina |
 | Desactivación de empleados | Parcial | La API bloquea al empleado desactivado, pero su usuario sigue habilitado en Keycloak. Conviene deshabilitarlo también allí |
-| Recuperación de contraseña | Hecho | Configurar SMTP en el realm |
+| Recuperación de contraseña | Hecho | Probada con Gmail (contraseña de aplicación) en el entorno de pruebas; configurar el mismo SMTP en el realm del servidor |
 | Script del administrador inicial | Hecho | — |
 | Dependencia de Supabase en el backend | Retirada | — |
 | Esquema de base de datos | **Pendiente** | `schema.sql` todavía usa `auth.uid()` (en dos funciones y una política) y la cabecera menciona `auth.users`, que solo existen en Supabase. En PostgreSQL estándar el esquema no se ejecuta tal cual. Se recomienda retirar las políticas de seguridad por fila y dejar la autorización a la API, que ya la aplica |
 | Variable de conexión | Pendiente | El backend sigue leyendo `SUPABASE_DATABASE_URL`. Funciona con cualquier PostgreSQL, pero conviene renombrarla |
-| Tiempo real del panel de progreso | **Pendiente** | Sigue usando Supabase Realtime (opcional). En el servidor propio no hay Supabase: reemplazar por sondeo periódico desde la API |
+| Actualización del panel de progreso | Hecho | Consulta periódica a la API cada 30 segundos; se retiró Supabase del frontend |
+| Fechas y horas | Hecho | Las columnas de fecha y hora se guardan en UTC sin zona; la API ya las lee como UTC. Requisito: el servidor PostgreSQL debe usar la zona UTC. Al rehacer el esquema conviene usar columnas con zona (`TIMESTAMPTZ`) |
 | Keycloak en producción | Pendiente | Hoy se ejecuta en modo desarrollo (`start-dev`), sin HTTPS y con las URLs de `localhost` en el realm. Producción requiere modo `start`, HTTPS, URLs del dominio de la clínica y un secreto nuevo para `cardenas-admin` |
 
 ---
@@ -399,7 +400,7 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 
 **Chatbot** (`chatbot/.env`): `GROQ_API_KEY`, `LLM_PROVIDER`, `OLLAMA_URL`, `OLLAMA_MODEL`, `CHATBOT_INTERNAL_SECRET`, `CHATBOT_CORS_ORIGINS`, `CHATBOT_RATE_LIMIT_MAX`, `CHATBOT_RATE_LIMIT_WINDOW`, `CHATBOT_TRUST_PROXY`.
 
-**Frontend** (`frontend/.env`): `VITE_API_URL`, `VITE_CHATBOT_URL` y, solo para el tiempo real del panel, `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
+**Frontend** (`frontend/.env`): `VITE_API_URL` y `VITE_CHATBOT_URL`.
 
 ### 11.2 Instalación (resumen)
 
@@ -450,14 +451,14 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 | Las funciones de los commits que no llegaron a la versión final (sección 2.2) | Rehacerlas sobre la estructura actual si se necesitan |
 | El campo de archivo adjunto de citas no guarda el archivo | Ocultarlo o implementar el almacenamiento |
 | Notificaciones (WhatsApp y correo) no implementadas | Desarrollar según los requerimientos NOT-01 a NOT-06 |
-| Un empleado desactivado ve el mensaje "no está vinculado como empleado" al intentar ingresar | Mostrar un mensaje propio para la cuenta desactivada |
+| La agenda ofrece turnos los sábados y domingos: la configuración tiene jornada, pero no días de atención | Confirmar los días de atención de la clínica y agregarlos a la configuración |
 | La tabla `documentos` no se usa | Eliminar del esquema |
 
 ### 12.3 Calidad y mantenimiento
 
 | Hallazgo | Acción |
 |---|---|
-| Pruebas: 9 archivos con 43 pruebas unitarias en el backend, todas pasan (incluida una nueva para Keycloak). No hay pruebas de integración ni del frontend. El inicio de sesión real con Keycloak no se ha probado de punta a punta | Agregar pruebas de integración con un Keycloak de prueba |
+| Pruebas: 10 archivos con 49 pruebas unitarias en el backend, todas pasan. No hay pruebas automáticas de integración ni del frontend. El 8 de diciembre se hizo un recorrido manual de punta a punta con Keycloak local (inicio de sesión por rol, registro de pacientes, agendamiento, cancelación y desactivación de empleados) | Automatizar ese recorrido como pruebas de integración con un Keycloak de prueba |
 | `backend/README.md` describe Firebase | Reescribir |
 | El esquema no es portable a PostgreSQL estándar (sección 8) | Corregir antes de instalar en el servidor de la clínica |
 | Frontend: un único paquete de 1,2 MB e imágenes de portada de 1,3 a 1,6 MB | Dividir el código y optimizar las imágenes |
@@ -466,7 +467,7 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 ### 12.4 Alcance pendiente
 
 - Aplicar las tres migraciones del 7 de diciembre en la base de desarrollo (hoy todavía tiene la tabla de historias clínicas y las 22 funciones de gamificación activas), con respaldo previo.
-- Completar la migración (sección 8): esquema, tiempo real y Keycloak de producción.
+- Completar la migración (sección 8): esquema y Keycloak de producción.
 - Resolver el registro de pacientes (sección 9).
 - Integración con el sistema de historias clínicas (INT-01 a INT-04), pendiente de información.
 - Notificaciones por WhatsApp Business (NOT-01 a NOT-06).

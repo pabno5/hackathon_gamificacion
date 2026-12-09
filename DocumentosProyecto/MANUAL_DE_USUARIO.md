@@ -3,7 +3,7 @@
 **Grupo:** Boyacoding UX · **Cliente:** Cárdenas Visión
 **Versión:** 2 (borrador) · **Fecha:** 8 de diciembre de 2026
 
-> **Estado de este manual.** Describe el software de la versión en desarrollo más reciente (rama `Union`, commit `6178cb8f`). Frente a la versión 1 de este manual cambia lo siguiente:
+> **Estado de este manual.** Describe el software de la versión en desarrollo más reciente (rama `Union`, commit `6178cb8f`, con las correcciones del recorrido de pruebas del 8 de diciembre). Frente a la versión 1 de este manual cambia lo siguiente:
 > - El inicio de sesión y la recuperación de contraseña ahora los gestiona **Keycloak**.
 > - El módulo de **historia clínica** se eliminó: la clínica guarda esa información en su propio sistema.
 > - El **médico** ahora puede agendar, cambiar y cancelar citas.
@@ -43,7 +43,8 @@ Mensajes posibles:
 | Mensaje | Qué significa | Qué hacer |
 |---|---|---|
 | "Credenciales inválidas. Verifica tu correo y contraseña." | El correo o la contraseña no coinciden | Revise que no tenga mayúsculas activadas ni espacios; intente de nuevo |
-| "Tu usuario no está vinculado como empleado. Contacta al administrador." | Su cuenta existe, pero no está registrada como empleado, o el administrador la desactivó | Comuníquese con el administrador |
+| "Tu usuario no está vinculado como empleado. Contacta al administrador." | Su cuenta existe, pero no está registrada como empleado | Comuníquese con el administrador |
+| "Tu cuenta está desactivada. Contacta al administrador para reactivarla." | El administrador desactivó su cuenta | Comuníquese con el administrador |
 | "Demasiados intentos de login. Espera unos minutos." | Hubo varios intentos fallidos seguidos | Espere unos minutos y vuelva a intentar |
 | "No se pudo conectar con el servidor" | El portal no logra comunicarse con el sistema | Revise su conexión a internet; si persiste, avise al administrador |
 
@@ -144,11 +145,13 @@ Desde la opción **Citas** del menú:
    - **Usuario antiguo:** escriba su número de cédula. Si el paciente existe, el portal pasa a agendar la cita.
    - **Usuario nuevo:** complete el formulario con nombres, apellidos, tipo y número de documento, correo, teléfono, nombre y teléfono de un contacto de emergencia, sede, EPS o aseguradora y la especialidad o servicio que necesita. Todos los campos son obligatorios.
 3. **Agendar cita médica.** El portal muestra solo los turnos que realmente están libres, según la jornada, el almuerzo y los bloqueos de cada médico y las citas ya agendadas:
-   1. **Fechas disponibles:** elija el día, dentro de los próximos 14 días.
-   2. **Horarios disponibles:** elija la hora.
-   3. **Especialistas disponibles:** elija el médico que atiende en ese horario.
-   4. Presione **Confirmar cita**.
-4. El portal muestra **Cita agendada**, con la fecha, la hora y el especialista.
+   1. **Sede y especialidad:** elija la sede (obligatoria) y, si quiere, la especialidad. Con **Todas**, el portal muestra los médicos de cualquier especialidad.
+   2. **Fechas disponibles:** elija el día, dentro de los próximos 14 días. Los días sin turnos libres aparecen como **Sin cupos**.
+   3. **Horarios disponibles:** elija la hora.
+   4. **Especialistas disponibles:** elija el médico que atiende en ese horario.
+   5. **Motivo y canal:** escriba el motivo de la cita (obligatorio) y elija el canal: **Presencial** o **Telefónico**.
+   6. Presione **Confirmar cita**.
+4. El portal muestra **Cita agendada**, con el paciente, la fecha, la hora, el especialista, la sede y el motivo.
 
 Si otra persona tomó ese turno mientras usted elegía, el sistema no guarda la cita y muestra **"El médico ya tiene una cita en ese horario"**. Elija otro turno.
 
@@ -280,7 +283,7 @@ Registro de los cambios importantes del sistema: qué tabla cambió, qué acció
 
 ### 10.8 Dashboard de progreso
 
-Muestra para cada empleado su rol, el porcentaje de avance en la inducción y su última actividad. Cuando la actualización en vivo está configurada, la tabla se actualiza sola; si no, recargue la página para ver los datos más recientes.
+Muestra para cada empleado su rol, el porcentaje de avance en la inducción y su última actividad. La tabla se actualiza sola cada 30 segundos mientras la página está abierta, y también al volver a ella desde otra pestaña.
 
 ---
 

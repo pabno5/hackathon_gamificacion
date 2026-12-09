@@ -2,6 +2,7 @@
 
 **Uso interno del equipo.** · **Fecha:** 8 de diciembre de 2026 · **Código revisado:** rama `Union`, commit `6178cb8f`
 **Plan de referencia:** `PLAN_DESPLIEGUE_VPS.md`
+**Actualización del 8 de diciembre (noche):** se hizo el recorrido con Docker (sección 8) y se corrigieron los fallos encontrados: C1, A1, M3, M4 y dos nuevos (N1 y N2). Los cambios están en la copia de trabajo de `Union`, todavía sin commit.
 
 ---
 
@@ -9,22 +10,22 @@
 
 La aplicación está funcionalmente avanzada. La autenticación con Keycloak y la eliminación de la historia clínica ya están integradas, y las 43 pruebas del backend pasan. Para desplegarla en el VPS hay que resolver primero estos cuatro problemas:
 
-1. **Registrar un paciente nuevo desde Citas falla siempre** (error 400). Es un error que ya existía en `Union` antes de la integración.
+1. ~~**Registrar un paciente nuevo desde Citas falla siempre** (error 400).~~ **Corregido** en el recorrido (sección 8).
 2. **El esquema de la base no se puede instalar en PostgreSQL estándar**: depende de funciones de Supabase.
-3. **El panel de progreso no se actualiza en tiempo real**: la suscripción de Supabase no recibe datos con la autenticación actual.
+3. ~~**El panel de progreso no se actualiza en tiempo real**.~~ **Corregido**: consulta periódica a la API cada 30 segundos; Supabase se retiró del frontend.
 4. **Keycloak no tiene configuradas las protecciones que prometen los documentos**: autenticación en dos pasos, política de contraseñas, bloqueo por intentos y contraseña inicial temporal.
 
 ### 1.1 Qué se revisó y qué falta
 
 | Tarea del plan | Estado |
 |---|---|
-| 1.1 Levantar la aplicación en local con Keycloak y PostgreSQL | **Pendiente.** Docker no funciona en este equipo; se hará en otro (sección 7) |
-| 1.2 Recorrido funcional por rol | **Pendiente**, depende de 1.1 |
+| 1.1 Levantar la aplicación en local con Keycloak y PostgreSQL | **Hecha** en el segundo equipo, con Keycloak en Docker y la base de desarrollo de Supabase (sección 8). Falta probar el esquema en un PostgreSQL local limpio (tarea 2.1.2) |
+| 1.2 Recorrido funcional por rol | **Hecha** (sección 8): 8 de 10 pruebas pasan tras las correcciones; 2 dependen de configuración (migración de gamificación y chatbot) |
 | 1.3 Revisión de código de los 16 commits integrados | Hecha (sección 2) |
 | 1.4 Matriz de brechas documentos frente a código | Hecha (sección 4) |
 | 1.5 Inventario de dependencias de Supabase | Hecho (sección 3) |
 
-Lo que se afirma en este informe sale de leer el código y de pruebas puntuales sin base de datos ni Keycloak. Lo que necesita la aplicación corriendo queda marcado como **por confirmar en el recorrido**.
+Las secciones 2 a 4 salen de leer el código y de pruebas puntuales sin base de datos ni Keycloak. Lo que estaba marcado **por confirmar en el recorrido** se confirmó en la sección 8.
 
 ---
 
@@ -34,14 +35,14 @@ Lo que se afirma en este informe sale de leer el código y de pruebas puntuales 
 
 | # | Hallazgo | Dónde | Propuesta |
 |---|---|---|---|
-| C1 | **Registrar paciente nuevo falla.** El formulario de Citas no tiene campos de fecha de nacimiento ni dirección, pero los envía como texto vacío. La API rechaza la fecha vacía (`Invalid ISO date`). Comprobado con el validador de la API | `frontend/src/components/portal/CitasFlow.tsx` (creación del paciente) y `backend/src/modules/pacientes/pacientes.schema.js` | Enviar `null` en los campos vacíos y hacer que la API trate el texto vacío como "sin dato" |
+| C1 | **Registrar paciente nuevo falla.** El formulario de Citas no tiene campos de fecha de nacimiento ni dirección, pero los envía como texto vacío. La API rechaza la fecha vacía (`Invalid ISO date`). Comprobado con el validador de la API | `frontend/src/components/portal/CitasFlow.tsx` (creación del paciente) y `backend/src/modules/pacientes/pacientes.schema.js` | **Corregido.** El formulario envía `null` y la API trata el texto vacío como "sin dato" (`shared/utils/zodHelpers.js`, también en empleados). 5 pruebas nuevas |
 | C2 | **El esquema no se instala en PostgreSQL estándar.** Usa `auth.uid()` (en dos funciones y una política), que solo existe en Supabase, y activa la seguridad por fila en cinco tablas con 18 políticas pensadas para Supabase | `backend/config/schema.sql`, líneas 405 a 473 | Retirar la seguridad por fila y las funciones auxiliares: la API ya controla los permisos en cada ruta |
 
 ### 2.2 Altos
 
 | # | Hallazgo | Dónde | Propuesta |
 |---|---|---|---|
-| A1 | **El panel de progreso no se actualiza solo.** El cliente de Supabase del frontend se conecta sin sesión, y las políticas de la tabla de progreso exigen un usuario de Supabase, así que no le llega ningún cambio. Por confirmar en el recorrido | `frontend/src/pages/AdminDashboardPage.tsx` | Consulta periódica a la API (cada 30 a 60 segundos) y retirar Supabase del frontend |
+| A1 | **El panel de progreso no se actualiza solo.** El cliente de Supabase del frontend se conecta sin sesión, y las políticas de la tabla de progreso exigen un usuario de Supabase, así que no le llega ningún cambio. Confirmado en el recorrido | `frontend/src/pages/AdminDashboardPage.tsx` | **Corregido.** Consulta periódica a la API cada 30 segundos, solo con la pestaña visible. Se retiraron `supabaseClient.ts`, `@supabase/supabase-js` y las variables `VITE_SUPABASE_*` |
 | A2 | **El formulario de registro pide datos que no guarda.** Exige EPS, especialidad, sede y nombre del contacto de emergencia, pero la API los descarta sin avisar | `CitasFlow.tsx` y `pacientes.schema.js` | Definir con el punto P6 qué datos se conservan; quitar del formulario lo que no se guarde, o guardarlo |
 | A3 | **Keycloak sin protecciones.** El realm no configura autenticación en dos pasos, política de contraseñas ni bloqueo por intentos fallidos | `keycloak/realm-cardenas.json` | Configurarlas en el realm (Documento técnico §4.2, AU-07) |
 | A4 | **Contraseña inicial definitiva.** El administrador crea al empleado con una contraseña que conoce y que no expira | `backend/src/infrastructure/keycloak.js` (`crearUsuario`, `temporary: false`) | Marcarla como temporal para que Keycloak obligue a cambiarla en el primer ingreso |
@@ -54,8 +55,8 @@ Lo que se afirma en este informe sale de leer el código y de pruebas puntuales 
 |---|---|---|
 | M1 | El médico puede agendar citas a cualquier médico, no solo en su propia agenda | Decidir si se limita a su agenda (punto P7) |
 | M2 | La verificación del token no comprueba el tipo, así que un token de identidad (ID token) se aceptaría como token de acceso | Exigir `typ: Bearer` en `verificarToken` |
-| M3 | El registro del progreso de gamificación y la guía leen el token directo de `localStorage`, sin renovarlo; cerca del vencimiento, el registro de uso puede perderse sin aviso | Usar `getToken()` de `user.service` |
-| M4 | Un empleado desactivado ve "no está vinculado como empleado" al intentar ingresar | Mensaje propio para cuenta desactivada |
+| M3 | El registro del progreso de gamificación y la guía leen el token directo de `localStorage`, sin renovarlo; cerca del vencimiento, el registro de uso puede perderse sin aviso | **Corregido**: `progressTracker.ts` y `tourManager.ts` usan `getToken()` de `user.service` |
+| M4 | Un empleado desactivado ve "no está vinculado como empleado" al intentar ingresar | **Corregido**: la API responde con los códigos `EMPLEADO_DESACTIVADO` y `EMPLEADO_NO_VINCULADO`, y el inicio de sesión muestra "Tu cuenta está desactivada…" |
 | M5 | No existen Dockerfiles ni configuración de producción; solo el compose de Keycloak para desarrollo | Fase 2 (tarea 2.1.5) |
 | M6 | Dependencias del chatbot: `pandas 2.0.0` no tiene paquetes para Python 3.12; `faiss-cpu 1.7.4` debe verificarse en ARM; `python-multipart 0.0.9` tiene una vulnerabilidad conocida | Contenedor con Python 3.11 y actualizar dependencias, probando en ARM |
 | M7 | Falta el aviso legal del chatbot ("no reemplaza el criterio médico", BOT-06) | Agregarlo en las dos ventanas del chatbot |
@@ -83,11 +84,11 @@ Lo que se afirma en este informe sale de leer el código y de pruebas puntuales 
 |---|---|---|---|
 | Esquema | `backend/config/schema.sql` | `auth.uid()`, seguridad por fila y 18 políticas; comentarios | Retirar (C2) |
 | Conexión | `backend/src/infrastructure/db.js`, `scripts/migrate.js`, `scripts/create-admin.js` | Variable `SUPABASE_DATABASE_URL` | Renombrar a `DATABASE_URL`, aceptando la anterior |
-| Panel de progreso | `frontend/src/pages/AdminDashboardPage.tsx`, `frontend/src/lib/supabaseClient.ts` | Supabase Realtime | Consulta periódica y retirar `@supabase/supabase-js` (A1) |
-| Variables | `backend/.env.example`, `frontend/.env.example` | `SUPABASE_*`, `VITE_SUPABASE_*` | Actualizar |
+| Panel de progreso | `frontend/src/pages/AdminDashboardPage.tsx`, `frontend/src/lib/supabaseClient.ts` | Supabase Realtime | **Hecho** (A1): consulta periódica; `supabaseClient.ts` y `@supabase/supabase-js` retirados |
+| Variables | `backend/.env.example`, `frontend/.env.example` | `SUPABASE_*`, `VITE_SUPABASE_*` | `frontend/.env.example` **hecho**; falta `backend/.env.example` (con el renombre a `DATABASE_URL`) |
 | Textos | `server.js`, `package.json`, scripts SQL | Menciones a Supabase | Actualizar |
 
-El backend ya no usa la librería de Supabase.
+Ni el backend ni el frontend usan ya la librería de Supabase.
 
 ---
 
@@ -103,7 +104,7 @@ El backend ya no usa la librería de Supabase.
 | LP-03 Chatbot 24/7 | Parcial | Funciona; falta desplegarlo |
 | LP-05 Alto contraste y WCAG | Parcial | Hay alto contraste; falta la revisión WCAG |
 | AU-01, AU-02, AU-04, AU-05 | Cumple | Con Keycloak |
-| AU-03 Recuperar contraseña | Parcial | Funciona con Keycloak; falta configurar el correo saliente (SMTP) |
+| AU-03 Recuperar contraseña | Cumple | Keycloak envía el correo por Gmail (SMTP configurado en el entorno local el 8 de diciembre; falta repetirlo en el VPS) |
 | AU-06 Completar perfil en el primer acceso | No | |
 | AU-07 Autenticación en dos pasos | No | A3 |
 | CIT-01 a CIT-06, CIT-08 a CIT-10 | Cumple | El registro de pacientes nuevos falla (C1) |
@@ -167,26 +168,27 @@ Actualiza la sección 2 de `PLAN_DESPLIEGUE_VPS.md`.
 
 | Prioridad | Trabajo | Hallazgos |
 |---|---|---|
-| 1 | Corregir el registro de pacientes | C1 |
-| 2 | Esquema portable, variable `DATABASE_URL` y migraciones incorporadas | C2, sección 3 |
-| 3 | Panel de progreso con consulta periódica; retirar Supabase del frontend | A1 |
+| ~~1~~ | ~~Corregir el registro de pacientes~~ **Hecho** en el recorrido | C1 |
+| 2 | Esquema portable (con columnas `TIMESTAMPTZ`), variable `DATABASE_URL` y migraciones incorporadas | C2, N1, sección 3 |
+| ~~3~~ | ~~Panel de progreso con consulta periódica; retirar Supabase del frontend~~ **Hecho** en el recorrido | A1 |
 | 4 | Endurecer Keycloak: MFA para administradores, política de contraseñas, bloqueo por intentos, contraseña inicial temporal, deshabilitar al desactivar, validar el tipo de token | A3, A4, A5, M2 |
 | 5 | Búsqueda de pacientes por tipo y número | A6 |
 | 6 | Contenedores y configuración de producción (incluido el chatbot en ARM) | M5, M6 |
 | 7 | Copias de seguridad | NF-17 |
-| 8 | Aviso legal del chatbot, mensaje de cuenta desactivada, token renovado en gamificación | M7, M4, M3 |
+| 8 | Aviso legal del chatbot (el mensaje de cuenta desactivada y el token renovado ya se hicieron) | M7 |
 | 9 | Limpieza: campo de archivo, tabla `documentos`, README, dependencias sin versión | 2.4 |
-| Decisión | Datos de pacientes (P6), agenda del médico (P7), recordatorios por correo, correo saliente | A2, M1 |
+| Decisión | Datos de pacientes (P6), agenda del médico (P7), recordatorios por correo, días de atención | A2, M1, N3 |
 
 ---
 
 ## 6. Decisiones que siguen abiertas
 
-1. **Datos de pacientes (P6):** qué campos se conservan. Afecta a C1 y A2.
+1. **Datos de pacientes (P6):** qué campos se conservan. Afecta a A2 (C1 ya está corregido).
 2. **Agenda del médico (P7):** si el médico agenda solo en su agenda o en la de cualquier médico.
-3. **Correo saliente** para la recuperación de contraseña.
+3. ~~**Correo saliente**~~ — Decidido: Gmail con contraseña de aplicación de la cuenta de Google nueva del proyecto. Configurado en el entorno local.
 4. **Recordatorios por correo:** en esta etapa o después.
 5. **Dónde se guarda la copia externa** de las bases.
+6. **Días de atención (N3):** la agenda ofrece turnos los sábados y domingos. ¿La clínica atiende esos días?
 
 ---
 
@@ -245,3 +247,59 @@ Confirmar en particular estos puntos y anotar el resultado (funciona o falla, co
 | 10 | Subir y eliminar un PDF del chatbot (requiere el chatbot corriendo) | Funciona |
 
 Enviar los resultados para cerrar la Fase 1 y ajustar la lista de la Fase 2.
+
+---
+
+## 8. Resultados del recorrido con Docker (8 de diciembre)
+
+**Entorno:** segundo equipo (Windows, Docker Desktop 29.4, Node 24). Keycloak 26.0.7 en Docker con el realm `Cardenas` importado y un secreto nuevo para `cardenas-admin`. API y frontend en local. Base de desarrollo de Supabase (PostgreSQL 17.6). Google Calendar desactivado. El chatbot no corrió: falta Python en el equipo.
+
+**Datos de prueba (sintéticos):** un administrador, una recepcionista y un médico nuevos, con correos `@cardenas.test` y documentos `90000000xx`. El médico tiene licencia `LIC-PRUEBA-0001`, especialidad Oftalmología y Sede Principal. También hay pacientes de prueba con documentos `91…` y `9200000101`. Las contraseñas están en `backend/credentials/usuarios-prueba.env`, que git ignora y solo existe en ese equipo.
+
+**Cómo se probó:** la API se recorrió con un guion por rol. Las pruebas que dependen de la pantalla (2, 3, 7 y 8) se repitieron en el navegador.
+
+### 8.1 Resultado por prueba
+
+| # | Prueba | Esperado | Resultado |
+|---|---|---|---|
+| 1 | Ingresar y cerrar sesión con cada rol | Funciona | ✅ Pasa con los tres roles. Al cerrar sesión, el token de renovación queda invalidado (401) |
+| 2 | Registrar paciente nuevo desde Citas | Falla con 400 (C1) | ❌ Falló con 400, como se esperaba → **corregido** → ✅ pasa en la pantalla (201) y continúa al agendamiento |
+| 3 | Usuario antiguo → buscar por cédula → agendar | Funciona | ✅ Pasa. Usa la disponibilidad real, rechaza el turno ocupado con 409 y pide motivo y canal |
+| 4 | El médico agenda, cambia y cancela | Funciona; puede agendar a otros médicos (M1) | ✅ Pasa. Confirmado M1: el médico agendó en la agenda de otro médico (201) |
+| 5 | Cancelar con y sin motivo | Sin motivo se rechaza | ✅ Pasa: rechaza la cancelación sin motivo, tanto por `/cancelar` como por `PUT`, y acepta la que trae motivo |
+| 6 | Recuperar contraseña | No llega el correo (sin SMTP) | ⚠️ Como se esperaba: la API responde 200 (no revela si el correo existe), pero Keycloak registra "No sender address configured" → **se configuró el SMTP** con Gmail (contraseña de aplicación de la cuenta nueva del proyecto) → ✅ pasa: la API responde 200, el correo llega y el enlace abre la página de Keycloak, cambia la contraseña y regresa al inicio de sesión del portal |
+| 7 | El panel se actualiza solo | No se actualiza (A1) | ❌ Confirmado: siguió en 38% con 63% en la base → **corregido** → ✅ pasa de 63% a 75% sin recargar |
+| 8 | Empleado desactivado intenta ingresar | Se rechaza con "no está vinculado" (M4) | ✅ Se rechaza (403), y el token que ya tenía también deja de servir. El mensaje equivocado → **corregido** → "Tu cuenta está desactivada…" |
+| 9 | Porcentaje del médico | Puede contar funciones de historia clínica | ⚠️ Confirmado: el médico tiene 7 funciones activas en lugar de 2, porque **la base de desarrollo no tiene aplicada ninguna de las 3 migraciones del 7 de diciembre**. **Pendiente:** aplicar `2026-12-07_gamificacion_sin_historias.sql` (requiere la aprobación del equipo, porque borra filas de progreso) |
+| 10 | Subir y eliminar un PDF del chatbot | Funciona | ⛔ No se pudo probar: el chatbot no estaba corriendo (la API responde 502 "servicio no disponible"). Se probará con el contenedor del chatbot (tarea 2.1.8) |
+
+También se comprobó que la guía de inducción arranca sola en el primer ingreso y no se puede saltar (GAM-01), con 7 pasos para recepción.
+
+### 8.2 Hallazgos nuevos
+
+| # | Hallazgo | Estado |
+|---|---|---|
+| N1 | **Todas las fechas y horas salían corridas 5 horas hacia el futuro**: "última actividad" del panel, auditoría, `created_at`… Las columnas son `TIMESTAMP` sin zona y guardan la hora UTC, pero `pg` las leía en la zona del servidor (Bogotá) | **Corregido** en `backend/src/infrastructure/db.js`: se leen como UTC, con su prueba. Requisito: la base debe usar `TimeZone=UTC`. En el esquema portable conviene pasar a `TIMESTAMPTZ` (tarea 2.1.2) |
+| N2 | La barra de progreso del encabezado mostraba porcentajes como **200%** mientras cargaba: el modo local contaba clics de sesiones anteriores | **Corregido** en `frontend/src/lib/progressTracker.ts` (solo cuenta botones registrados y tope de 100%) |
+| N3 | La agenda ofrece turnos los **sábados y domingos**: la configuración tiene jornada, pero no días de atención | Abierto. Decisión del equipo (sección 6) |
+| N4 | La base de desarrollo **no tiene aplicadas las migraciones del 7 de diciembre**: sigue la tabla `historias_clinicas`, el documento es único solo por número y la auditoría no acepta `SELECT` | Abierto. El código de `Union` funciona igual; afecta a la prueba 9. Se resuelve con el esquema portable en el VPS |
+| A2 | Confirmado en la pantalla: sede, EPS y especialidad del registro son **listas fijas inventadas** ("Sede Norte", "Sede Sur"…) que no vienen de la base y no se guardan | Abierto (decisión P6) |
+
+### 8.3 Archivos modificados
+
+- **Backend:**
+  - `shared/utils/zodHelpers.js` (nuevo), `modules/pacientes/pacientes.schema.js` (+ `pacientes.schema.test.js`, nuevo) y `modules/empleados/empleados.schema.js`: corrección de C1.
+  - `infrastructure/db.js` (+ prueba en `db.test.js`): corrección de N1.
+  - `shared/errors/AppError.js`, `shared/middleware/auth.middleware.js` y `modules/auth/auth.service.js`: corrección de M4.
+  - **Pruebas:** 49 de 49 pasan.
+- **Frontend:**
+  - `components/portal/CitasFlow.tsx`: corrección de C1.
+  - `pages/AdminDashboardPage.tsx`: corrección de A1. Se borraron `lib/supabaseClient.ts` y la dependencia `@supabase/supabase-js`, y `.env.example` quedó sin `VITE_SUPABASE_*`.
+  - `lib/progressTracker.ts` y `lib/tourManager.ts`: correcciones de N2 y M3.
+  - `service/user.service.js` y `components/auth/LoginForm.tsx`: corrección de M4.
+  - **Compilación:** `vite build` sin errores.
+
+### 8.4 Qué falta para cerrar la Fase 1
+
+1. **Migración de gamificación (prueba 9):** aplicarla en la base de desarrollo, si el equipo lo aprueba, o esperar al esquema portable.
+2. **Chatbot (prueba 10):** probarlo con su contenedor en la Fase 2. Necesita `chatbot/.env` con `GROQ_API_KEY`.

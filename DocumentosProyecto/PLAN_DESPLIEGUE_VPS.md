@@ -60,13 +60,13 @@ La lista definitiva sale de la fase 1. Esto es lo que ya sabemos.
 | # | Corrección | Quién |
 |---|---|---|
 | 2.1.1 | **Credenciales nuevas.** El repositorio es público y tiene en el historial la llave de Google y las de Supabase. Crear una **llave nueva de la cuenta de servicio de Google** y borrar la anterior. Al dejar de usar Supabase, **pausar o borrar el proyecto viejo** cuando el despliegue funcione | Equipo (requiere acceso a las cuentas) |
-| 2.1.2 | **Esquema portable a PostgreSQL estándar:** retirar `auth.uid()`, `auth.users` y las políticas de seguridad por fila (la API controla los permisos), incorporar las tres migraciones del 7 de diciembre y eliminar la tabla `documentos`. Probarlo en un PostgreSQL local limpio | Claude |
-| 2.1.2b | Renombrar `SUPABASE_DATABASE_URL` a `DATABASE_URL` (aceptando la anterior por compatibilidad) y retirar `@supabase/supabase-js` del frontend | Claude |
+| 2.1.2 | **Esquema portable a PostgreSQL estándar:** retirar `auth.uid()`, `auth.users` y las políticas de seguridad por fila (la API controla los permisos), incorporar las tres migraciones del 7 de diciembre, eliminar la tabla `documentos` y pasar las columnas de fecha y hora a `TIMESTAMPTZ` (hallazgo N1). Probarlo en un PostgreSQL local limpio con `TimeZone=UTC` | Claude |
+| 2.1.2b | Renombrar `SUPABASE_DATABASE_URL` a `DATABASE_URL` (aceptando la anterior por compatibilidad) y ~~retirar `@supabase/supabase-js` del frontend~~ (**hecho** el 8 de diciembre) | Claude |
 | 2.1.3 | Keycloak en modo producción: `start` en lugar de `start-dev`, nombre de host del dominio, HTTPS a través de Caddy, URLs de redirección del dominio y un secreto nuevo para `cardenas-admin` | Claude |
-| 2.1.4 | Correo saliente de Keycloak (SMTP) para la recuperación de contraseña. Opciones gratuitas: contraseña de aplicación de Gmail o un servicio con plan gratis | Equipo elige; Claude configura |
+| 2.1.4 | Correo saliente de Keycloak (SMTP) para la recuperación de contraseña. Opciones gratuitas: contraseña de aplicación de Gmail o un servicio con plan gratis. **Decidido y probado en local** (8 de diciembre): Gmail (`smtp.gmail.com`, puerto 587, StartTLS) con contraseña de aplicación de la cuenta nueva del proyecto. En el VPS se repite la misma configuración en el realm | Equipo crea la contraseña de aplicación; Claude configura |
 | 2.1.5 | Contenedores: Dockerfile de la API y del chatbot, compilación del frontend, y un `docker-compose` de producción con Caddy, API, chatbot, Keycloak y PostgreSQL (con el script que crea las dos bases y sus usuarios) | Claude |
 | 2.1.6 | Variables de producción: `NODE_ENV=production`, `CORS_ORIGINS` con el dominio, `VITE_API_URL` con la URL pública, `TIMEZONE` | Claude |
-| 2.1.7 | Panel de progreso: reemplazar Supabase Realtime por consulta periódica a la API | Claude |
+| 2.1.7 | ~~Panel de progreso: reemplazar Supabase Realtime por consulta periódica a la API~~ **Hecho** el 8 de diciembre (cada 30 segundos) | Claude |
 | 2.1.8 | Chatbot en contenedor para ARM64: verificar que sus dependencias (torch, faiss-cpu) instalen en ARM y actualizar `python-multipart` | Claude |
 | 2.1.9 | **Copias de seguridad (obligatorio):** como la aplicación y los datos quedan en la misma máquina, perder el VPS sería perderlo todo. Volcado diario de las dos bases (`pg_dump`), 7 copias locales y copia diaria fuera del VPS. Incluye un procedimiento de restauración probado | Claude configura; el equipo elige dónde se guarda la copia externa |
 
@@ -154,9 +154,9 @@ Oracle cobra la máquina ARM por uso: **USD 0,01 por núcleo por hora** y **USD 
 ## 6. Pendiente de confirmar por el equipo
 
 1. ~~Chatbot~~ — Decidido: sigue, en el mismo VPS si cabe.
-2. **Cuenta de Oracle:** la está creando el equipo.
-3. **Llave nueva de Google:** el equipo la crea (pasos en la conversación del 8 de diciembre). Ya no hace falta un proyecto nuevo de Supabase: la base va dentro de Oracle.
-4. **Correo saliente:** ¿Gmail con contraseña de aplicación u otro servicio?
+2. ~~**Cuenta de Oracle**~~ — Creada (8 de diciembre). Se usa en la fase 3.
+3. **Llave nueva de Google:** el equipo creó una cuenta de Google nueva para el proyecto (8 de diciembre). Falta crear en ella la cuenta de servicio de Calendar y su llave, y compartir los calendarios de las sedes. Ya no hace falta un proyecto nuevo de Supabase: la base va dentro de Oracle.
+4. ~~**Correo saliente**~~ — Decidido: Gmail con contraseña de aplicación de la cuenta nueva (configurado y probado en local el 8 de diciembre).
 5. **Recordatorios por correo (CIT-11):** ¿en esta etapa o después?
 6. **Datos de pacientes (P6):** ¿qué campos se conservan?
 7. ~~Documentos del cliente en el repositorio~~ — Decidido: se quedan hasta el cierre del proyecto.

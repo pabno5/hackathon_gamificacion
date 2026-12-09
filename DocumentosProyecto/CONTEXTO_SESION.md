@@ -36,6 +36,7 @@
 | 7 dic | Oscar (OscarCardozoDev) trabajó en la rama `quitar-historia-clinica`: Keycloak, eliminación de la historia clínica, el médico agenda citas y una nueva pantalla de agendamiento |
 | 8 dic | Esa rama se integró en `Union` por fast-forward. Pruebas: 43 de 43 en el backend; el frontend compila |
 | 8 dic | **Cambio de despliegue:** por incumplimientos del cliente, se desplegará en un VPS del equipo, no en el servidor de la clínica. Se escribió el plan de 4 fases y se hizo parte de la Fase 1 |
+| 8 dic (noche) | En el segundo equipo: Keycloak en Docker y recorrido de las 10 pruebas (`FASE1_INFORME_ESTADO.md` §8). Se corrigieron C1, A1, M3, M4 y dos fallos nuevos (N1, horas corridas 5 h; N2, barra de progreso en 200%). Backend: 49 de 49 pruebas; el frontend compila. **Cambios sin commit** en la copia de trabajo de `Union` de ese equipo. El equipo creó la cuenta de Oracle y una cuenta de Google nueva para el proyecto |
 
 **Ramas viejas:** `auth-registro`, `calendario`, `firebaseConfig`, `frontend`, `citas` y `keycloak-auth` son anteriores y ya están superadas. **No mezclarlas.**
 
@@ -45,7 +46,7 @@
 
 | Tema | Decisión |
 |---|---|
-| Despliegue | VPS en línea controlado por el equipo: **Oracle Cloud Always Free (ARM)**, hoy 2 núcleos y 12 GB. El equipo está creando la cuenta |
+| Despliegue | VPS en línea controlado por el equipo: **Oracle Cloud Always Free (ARM)**, hoy 2 núcleos y 12 GB. Cuenta creada el 8 de diciembre |
 | Base de datos | **PostgreSQL dentro del VPS**: una instancia con dos bases, `cardenas_app` y `keycloak`, con un usuario por base. **Se deja de usar Supabase** |
 | Autenticación | Keycloak en el VPS, en modo producción |
 | Proxy y HTTPS | **Caddy**, con certificado automático |
@@ -111,9 +112,11 @@ Detalle completo en `FASE1_INFORME_ESTADO.md`.
 
 | # | Hallazgo |
 |---|---|
-| C1 | **Registrar un paciente nuevo desde Citas falla siempre (400):** el formulario envía `fecha_nacimiento: ""` y la API lo rechaza. `CitasFlow.tsx` y `pacientes.schema.js` |
+| C1 | ~~Registrar un paciente nuevo desde Citas falla siempre (400)~~ **Corregido** el 8 dic (sin commit) |
 | C2 | **El esquema no se instala en PostgreSQL estándar:** usa `auth.uid()` y 18 políticas de seguridad por fila de Supabase |
-| A1 | El panel de progreso no se actualiza en tiempo real (Supabase Realtime sin sesión) → reemplazar por consulta periódica |
+| A1 | ~~El panel de progreso no se actualiza en tiempo real~~ **Corregido**: consulta periódica cada 30 s; Supabase retirado del frontend |
+| N1 | ~~Fechas y horas corridas 5 horas (TIMESTAMP sin zona leído como hora local)~~ **Corregido** en `db.js`; el esquema portable debe usar `TIMESTAMPTZ` |
+| N4 | La base de desarrollo no tiene aplicadas las 3 migraciones del 7 de diciembre |
 | A2 | El formulario de registro pide EPS, especialidad, sede y contacto de emergencia, pero no los guarda |
 | A3 | Keycloak sin MFA, sin política de contraseñas y sin bloqueo por intentos |
 | A4 | La contraseña inicial del empleado no es temporal |
@@ -125,11 +128,13 @@ Detalle completo en `FASE1_INFORME_ESTADO.md`.
 ## 7. Pendiente de decidir por el equipo
 
 0. Rotar las credenciales expuestas (sección 4) es urgente: ahora los documentos internos también son públicos.
-1. Datos de pacientes que se guardan (punto P6 de Requerimientos v2). Afecta a C1 y A2.
-2. Si el médico agenda solo en su agenda o en la de cualquier médico (P7).
-3. Correo saliente para la recuperación de contraseña (Gmail con contraseña de aplicación u otro).
+1. Datos de pacientes que se guardan (punto P6 de Requerimientos v2). Afecta a A2.
+2. Si el médico agenda solo en su agenda o en la de cualquier médico (P7). Confirmado en el recorrido que hoy puede agendar en cualquiera.
+3. ~~Correo saliente~~ — Decidido: Gmail con contraseña de aplicación de la cuenta nueva. Configurado en el Keycloak local del segundo equipo; la contraseña de aplicación la guarda el equipo (no está en el repositorio).
 4. Recordatorios de citas por correo: en esta etapa o después.
 5. Dónde guardar la copia externa de las bases (se recomienda el almacenamiento de objetos de Oracle, 20 GB gratis).
+6. Si se aplica la migración de gamificación en la base de desarrollo (borra filas de progreso de las funciones de historia clínica) o se espera al esquema portable.
+7. Días de atención: la agenda ofrece turnos sábados y domingos (N3).
 
 ---
 
@@ -147,9 +152,13 @@ Genera hoja A4, títulos con estilo, tablas con encabezado de color y el pie "Bo
 
 ---
 
-## 9. Siguiente paso: completar la Fase 1 con Docker
+## 9. Siguiente paso
 
-Seguir la **sección 7 de `FASE1_INFORME_ESTADO.md`**:
+**Estado al 8 de diciembre (noche):** el recorrido con Docker ya se hizo en el segundo equipo; los resultados están en la **sección 8 de `FASE1_INFORME_ESTADO.md`**. Faltan tres pruebas que dependen de configuración (correo, migración de gamificación y chatbot) y subir a `Union` las correcciones, que siguen sin commit. Después: **Fase 2** de `PLAN_DESPLIEGUE_VPS.md`, empezando por el esquema portable (2.1.2).
+
+En el segundo equipo, el entorno local ya está listo: `keycloak/.env` con `KC_ADMIN_PASSWORD`, `backend/.env` con las variables `KEYCLOAK_*` y Calendar desactivado, y los usuarios de prueba en `backend/credentials/usuarios-prueba.env`. Si el contenedor se apaga: `docker compose up -d` en `keycloak/`.
+
+Pasos originales (sección 7 de `FASE1_INFORME_ESTADO.md`), por si hay que repetirlo en otro equipo:
 
 1. Levantar Keycloak con `keycloak/docker-compose.yml`, definiendo antes `KC_ADMIN_PASSWORD`.
 2. Regenerar el secreto de `cardenas-admin` en la consola de Keycloak.
