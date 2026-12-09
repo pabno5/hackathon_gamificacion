@@ -48,10 +48,10 @@ async function requireAuth(req, _res, next) {
     `;
     const { rows } = await pool.query(sql, [authUid]);
     if (rows.length === 0) {
-      throw new ForbiddenError('Usuario autenticado sin empleado vinculado');
+      throw new ForbiddenError('Usuario autenticado sin empleado vinculado', 'EMPLEADO_NO_VINCULADO');
     }
     const emp = rows[0];
-    if (!emp.activo) throw new ForbiddenError('Empleado desactivado');
+    if (!emp.activo) throw new ForbiddenError('Empleado desactivado', 'EMPLEADO_DESACTIVADO');
 
     req.user = {
       auth_uid: authUid,

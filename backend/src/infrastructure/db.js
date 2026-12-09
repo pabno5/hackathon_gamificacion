@@ -17,6 +17,18 @@ require('dotenv').config();
 // fecha inválida. Una fecha sin hora no tiene zona: se trata como texto.
 types.setTypeParser(types.builtins.DATE, (valor) => valor);
 
+// Las columnas TIMESTAMP sin zona (created_at, updated_at, fecha_visita…) guardan la
+// hora UTC: la sesión de PostgreSQL corre en UTC y NOW() escribe la hora universal.
+// Por defecto `pg` las interpreta en la zona del proceso Node (America/Bogota), así
+// que todas las fechas salían corridas 5 horas hacia el futuro (p. ej. «última
+// actividad» del dashboard o la auditoría). Se leen como UTC.
+// Requisito: la base debe usar TimeZone=UTC (Supabase y la imagen oficial de
+// PostgreSQL lo traen por defecto). El esquema portable debería usar TIMESTAMPTZ.
+function parseTimestampUTC(valor) {
+  return valor == null ? null : new Date(`${valor.replace(' ', 'T')}Z`);
+}
+types.setTypeParser(types.builtins.TIMESTAMP, parseTimestampUTC);
+
 let pool = null;
 
 function getPool() {
@@ -98,4 +110,4 @@ async function withActor(idEmpleado, fn) {
   }
 }
 
-module.exports = { getPool, queryAs, withActor, setActor };
+module.exports = { getPool, queryAs, withActor, setActor, parseTimestampUTC };

@@ -11,6 +11,8 @@
  * existente sigue funcionando sin cambios.
  */
 
+import { getToken as getTokenVigente } from '../service/user.service';
+
 const API_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3000/api';
 const API_V1 = API_URL.replace(/\/api$/, '/api/v1');
 
@@ -31,11 +33,21 @@ let registered = new Set<string>();
 
 const storageKey = (u: string) => `buttonProgress:${u}`;
 
-function getToken(): string | null {
+// Token vigente: se renueva si está por vencer (M3). Antes se leía directo de
+// localStorage y, cerca del vencimiento, la visita se perdía sin aviso (401).
+async function getToken(): Promise<string | null> {
   try {
-    return localStorage.getItem('authToken');
+    return await getTokenVigente();
   } catch {
     return null;
+  }
+}
+
+function haySesion(): boolean {
+  try {
+    return !!localStorage.getItem('authToken');
+  } catch {
+    return false;
   }
 }
 
@@ -63,7 +75,7 @@ function persistLocal() {
 }
 
 async function fetchResumen(): Promise<Resumen | null> {
-  const token = getToken();
+  const token = await getToken();
   if (!token) return null;
   try {
     const res = await fetch(`${API_V1}/gamificacion/mi-progreso`, {
@@ -78,7 +90,7 @@ async function fetchResumen(): Promise<Resumen | null> {
 }
 
 async function postVisitar(codigo: string): Promise<Resumen | null> {
-  const token = getToken();
+  const token = await getToken();
   if (!token) return null;
   try {
     const res = await fetch(`${API_V1}/gamificacion/visitar`, {
@@ -119,7 +131,7 @@ export function notifyClick(id: string) {
 
   // Backend: mapear a feature y persistir en BD
   const codigo = featureCodeFor(id);
-  if (codigo && getToken()) {
+  if (codigo && haySesion()) {
     postVisitar(codigo).then((r) => {
       if (r) {
         backendMode = true;
@@ -146,9 +158,13 @@ export function getProgressInfo() {
       clicked: Array.from(clicked),
     };
   }
+  // Modo local: solo cuentan los clics de botones registrados en esta vista.
+  // `clicked` se restaura de localStorage con clics de sesiones anteriores y podía
+  // superar a `registered`, lo que mostraba porcentajes como 200% mientras
+  // llegaba la respuesta del backend.
   const total = registered.size;
-  const clickedCount = clicked.size;
-  const percent = total > 0 ? Math.round((clickedCount / total) * 100) : 0;
+  const clickedCount = Array.from(clicked).filter((id) => registered.has(id)).length;
+  const percent = total > 0 ? Math.min(100, Math.round((clickedCount / total) * 100)) : 0;
   return { total, clickedCount, percent, clicked: Array.from(clicked) };
 }
 

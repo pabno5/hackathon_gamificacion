@@ -16,6 +16,7 @@
 import { driver } from 'driver.js';
 import 'driver.js/dist/driver.css';
 import { refreshProgress } from './progressTracker';
+import { getToken as getTokenVigente } from '../service/user.service';
 
 const API_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3000/api';
 const API_V1 = API_URL.replace(/\/api$/, '/api/v1');
@@ -27,16 +28,17 @@ type PasoBackend = {
   orden: number;
 };
 
-function getToken(): string | null {
+// Token vigente: se renueva si está por vencer (M3).
+async function getToken(): Promise<string | null> {
   try {
-    return localStorage.getItem('authToken');
+    return await getTokenVigente();
   } catch {
     return null;
   }
 }
 
 async function api(path: string, init: RequestInit = {}) {
-  const token = getToken();
+  const token = await getToken();
   if (!token) return null;
   try {
     const res = await fetch(`${API_V1}${path}`, {

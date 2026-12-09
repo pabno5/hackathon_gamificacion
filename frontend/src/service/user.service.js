@@ -63,7 +63,9 @@ export async function login(email, password) {
   }
   const body = await res.json().catch(() => ({}));
   if (res.status === 401) return undefined;
-  if (res.status === 403) return 'notRegister';
+  // 403: la cuenta existe en Keycloak pero no puede entrar. Se distingue el
+  // empleado desactivado del no vinculado para mostrar el mensaje correcto (M4).
+  if (res.status === 403) return body?.error?.code === 'EMPLEADO_DESACTIVADO' ? 'desactivado' : 'notRegister';
   if (!res.ok) throw new Error(body?.error?.message || 'No se pudo iniciar sesión');
 
   saveTokens(body.data.session);

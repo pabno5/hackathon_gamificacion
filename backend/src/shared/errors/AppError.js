@@ -21,8 +21,9 @@ class UnauthorizedError extends AppError {
 }
 
 class ForbiddenError extends AppError {
-  constructor(message = 'Sin permisos suficientes') {
-    super(message, 403, 'FORBIDDEN');
+  // `code` permite al cliente distinguir casos (p. ej. EMPLEADO_DESACTIVADO).
+  constructor(message = 'Sin permisos suficientes', code = 'FORBIDDEN') {
+    super(message, 403, code);
   }
 }
 

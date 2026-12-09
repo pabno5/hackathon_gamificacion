@@ -39,6 +39,10 @@ export default function LoginForm() {
         navigate("/portal");
         return;
       }
+      if (auth === "desactivado") {
+        toast.error("Tu cuenta está desactivada. Contacta al administrador para reactivarla.");
+        return;
+      }
       if (auth === "notRegister") {
         toast.error("Tu usuario no está vinculado como empleado. Contacta al administrador.");
         return;

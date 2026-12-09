@@ -2,8 +2,10 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { toast } from "sonner";
 import { Button } from "../components/ui/button";
 import { gamificacionAPI, empleadosAPI, documentosAPI } from "../service/api";
-import { supabase } from "../lib/supabaseClient";
 import useFeatureVisit from "../lib/useFeatureVisit";
+
+/** Cada cuánto se recarga el progreso del equipo (GAM-07). */
+const INTERVALO_REFRESCO_MS = 30_000;
 
 type Resumen = {
   id_empleado: string;
@@ -65,17 +67,18 @@ export default function AdminDashboardPage() {
   const [subiendo, setSubiendo] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Carga inicial del resumen (el acceso lo garantiza ProtectedRoute roles={["admin"]})
-  const cargar = useCallback(async () => {
+  // Carga del resumen (el acceso lo garantiza ProtectedRoute roles={["admin"]}).
+  // `silencioso`: las recargas periódicas no muestran el spinner ni repiten el aviso de error.
+  const cargar = useCallback(async (silencioso = false) => {
     try {
-      setLoading(true);
+      if (!silencioso) setLoading(true);
       const { data } = await gamificacionAPI.resumen();
       // pg devuelve NUMERIC como texto ("85.7"): se convierte para comparar y promediar
       if (data?.success) setResumen(data.data.map((r: Resumen) => ({ ...r, porcentaje_completado: Number(r.porcentaje_completado ?? 0) })));
     } catch (e) {
-      toast.error("Error al cargar resumen");
+      if (!silencioso) toast.error("Error al cargar resumen");
     } finally {
-      setLoading(false);
+      if (!silencioso) setLoading(false);
     }
   }, []);
 
@@ -83,18 +86,19 @@ export default function AdminDashboardPage() {
     cargar();
   }, [cargar]);
 
-  // Realtime: cualquier cambio en gamificacion_progreso recarga
+  // Actualización periódica (GAM-07). Reemplaza a Supabase Realtime, que no recibía
+  // cambios con la autenticación de Keycloak (hallazgo A1). Solo consulta con la
+  // pestaña visible, y recarga al volver a ella.
   useEffect(() => {
-    if (!supabase) return;
-    const channel = supabase
-      .channel("gamificacion-resumen")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "gamificacion_progreso" },
-        () => { cargar(); }
-      )
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") cargar(true);
+    }, INTERVALO_REFRESCO_MS);
+    const alVolver = () => { if (document.visibilityState === "visible") cargar(true); };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
   }, [cargar]);
 
   const reiniciarTour = async (idEmpleado: string, nombre: string) => {
@@ -177,7 +181,7 @@ export default function AdminDashboardPage() {
           </h2>
           <div className="w-20 h-1 mx-0 mb-3" style={{ background: TEAL_LIGHT }} />
           <p className="text-gray-600">
-            Visualiza en tiempo real el progreso de cada empleado en su recorrido de capacitación.
+            Visualiza el progreso de cada empleado en su recorrido de capacitación.
           </p>
         </div>
 
@@ -338,7 +342,7 @@ export default function AdminDashboardPage() {
         </div>
 
         <p className="text-center text-xs text-gray-400 mt-6">
-          Datos actualizados en tiempo real ·{" "}
+          Se actualiza automáticamente cada {INTERVALO_REFRESCO_MS / 1000} segundos ·{" "}
           <span className="inline-block w-2 h-2 bg-emerald-400 rounded-full align-middle animate-pulse" /> Conectado
         </p>
     </>

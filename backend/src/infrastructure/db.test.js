@@ -29,3 +29,13 @@ test('setActor manda cadena vacía cuando el actor es nulo (write de sistema)', 
   assert.deepStrictEqual(calls[0].params, ['']);
   assert.deepStrictEqual(calls[1].params, ['']);
 });
+
+test('TIMESTAMP sin zona se interpreta como UTC (no en la zona del servidor)', () => {
+  const { parseTimestampUTC } = require('./db');
+  const { types } = require('pg');
+  // 23:48 guardado por NOW() en una sesión UTC = 18:48 en Bogotá
+  assert.strictEqual(parseTimestampUTC('2026-12-08 23:48:10.123').toISOString(), '2026-12-08T23:48:10.123Z');
+  assert.strictEqual(parseTimestampUTC(null), null);
+  // el parser quedó registrado para el tipo TIMESTAMP
+  assert.strictEqual(types.getTypeParser(types.builtins.TIMESTAMP)('2026-01-01 00:00:00').toISOString(), '2026-01-01T00:00:00.000Z');
+});

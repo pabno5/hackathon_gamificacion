@@ -157,16 +157,19 @@ export default function CitasFlow() {
       } catch (err: any) {
         if (err.response?.status === 404) {
           toast.loading("Creando nuevo paciente...");
+          // Los campos en blanco se envían como null, no como "" (la API rechaza
+          // una fecha vacía: hallazgo C1).
+          const vacioANull = (v: string) => (v.trim() === "" ? null : v.trim());
           const nuevoPaciente = await personasAPI.create({
             tipo_documento: citasFormData.tipo_documento,
             numero_documento: citasFormData.numero_documento.trim(),
-            nombres: citasFormData.nombres,
-            apellidos: citasFormData.apellidos,
-            fecha_nacimiento: citasFormData.fecha_nacimiento,
-            telefono: citasFormData.telefono,
-            telefono_emergencia: citasFormData.telefono_emergencia,
-            direccion: citasFormData.direccion,
-            correo: citasFormData.correoPaciente,
+            nombres: citasFormData.nombres.trim(),
+            apellidos: citasFormData.apellidos.trim(),
+            fecha_nacimiento: vacioANull(citasFormData.fecha_nacimiento),
+            telefono: vacioANull(citasFormData.telefono),
+            telefono_emergencia: vacioANull(citasFormData.telefono_emergencia),
+            direccion: vacioANull(citasFormData.direccion),
+            correo: vacioANull(citasFormData.correoPaciente),
           });
           if (nuevoPaciente.data.success && nuevoPaciente.data.data) {
             paciente = nuevoPaciente.data.data;

@@ -23,12 +23,12 @@ class AuthService {
       perfil = await this.perfilPorAuthUid(sub);
     } catch (e) {
       if (e instanceof NotFoundError) {
-        throw new ForbiddenError('Usuario autenticado sin empleado vinculado');
+        throw new ForbiddenError('Usuario autenticado sin empleado vinculado', 'EMPLEADO_NO_VINCULADO');
       }
       throw e;
     }
     // Un empleado desactivado no recibe sesión (requireAuth también lo bloquea).
-    if (!perfil.activo) throw new ForbiddenError('Empleado desactivado');
+    if (!perfil.activo) throw new ForbiddenError('Empleado desactivado', 'EMPLEADO_DESACTIVADO');
 
     return { session: tokens, user: { id: sub, email: correo }, perfil };
   }
