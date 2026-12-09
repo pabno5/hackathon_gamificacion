@@ -33,6 +33,9 @@ INSERT INTO gamificacion_features (codigo, nombre, descripcion, rol, orden) VALU
     ('A-07', 'Ver reportes de citas',       'Consultar estadísticas y reportes',           'admin', 7)
 ON CONFLICT (codigo) DO NOTHING;
 
+-- AGENDA: jornada global por defecto (06:00–17:00, turnos de 30 min)
+INSERT INTO configuracion_agenda (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+
 -- SEDE inicial
 INSERT INTO sedes (nombre, direccion, telefono, ciudad)
 SELECT 'Sede Principal', 'Por definir', 'Por definir', 'Tunja'

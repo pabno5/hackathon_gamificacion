@@ -113,10 +113,10 @@ Detalle completo en `FASE1_INFORME_ESTADO.md`.
 | # | Hallazgo |
 |---|---|
 | C1 | ~~Registrar un paciente nuevo desde Citas falla siempre (400)~~ **Corregido** el 8 dic (sin commit) |
-| C2 | **El esquema no se instala en PostgreSQL estándar:** usa `auth.uid()` y 18 políticas de seguridad por fila de Supabase |
+| C2 | ~~El esquema no se instala en PostgreSQL estándar~~ **Corregido** en la Fase 2: `schema.sql` portable, probado en PostgreSQL 17 limpio |
 | A1 | ~~El panel de progreso no se actualiza en tiempo real~~ **Corregido**: consulta periódica cada 30 s; Supabase retirado del frontend |
-| N1 | ~~Fechas y horas corridas 5 horas (TIMESTAMP sin zona leído como hora local)~~ **Corregido** en `db.js`; el esquema portable debe usar `TIMESTAMPTZ` |
-| N4 | La base de desarrollo no tiene aplicadas las 3 migraciones del 7 de diciembre |
+| N1 | ~~Fechas y horas corridas 5 horas (TIMESTAMP sin zona leído como hora local)~~ **Corregido** en `db.js`; el esquema portable ya usa `TIMESTAMPTZ` |
+| N4 | La base de desarrollo no tiene aplicadas las 3 migraciones del 7 de diciembre (el esquema portable sí las incluye) |
 | A2 | El formulario de registro pide EPS, especialidad, sede y contacto de emergencia, pero no los guarda |
 | A3 | Keycloak sin MFA, sin política de contraseñas y sin bloqueo por intentos |
 | A4 | La contraseña inicial del empleado no es temporal |
@@ -155,6 +155,8 @@ Genera hoja A4, títulos con estilo, tablas con encabezado de color y el pie "Bo
 ## 9. Siguiente paso
 
 **Estado al 8 de diciembre (noche):** el recorrido con Docker ya se hizo en el segundo equipo; los resultados están en la **sección 8 de `FASE1_INFORME_ESTADO.md`**. Faltan tres pruebas que dependen de configuración (correo, migración de gamificación y chatbot) y subir a `Union` las correcciones, que siguen sin commit. Después: **Fase 2** de `PLAN_DESPLIEGUE_VPS.md`, empezando por el esquema portable (2.1.2).
+
+**Fase 2 en curso:** las correcciones de la Fase 1 ya están en `Union` (commits `48421b42` y `745d7d1f`). El esquema portable, el control de migraciones y `DATABASE_URL` están hechos y probados en PostgreSQL 17 limpio (avance en la sección 2.4 del plan). Siguiente: búsqueda de pacientes por tipo y número (A6), Keycloak en producción (2.1.3) y contenedores (2.1.5).
 
 En el segundo equipo, el entorno local ya está listo: `keycloak/.env` con `KC_ADMIN_PASSWORD`, `backend/.env` con las variables `KEYCLOAK_*` y Calendar desactivado, y los usuarios de prueba en `backend/credentials/usuarios-prueba.env`. Si el contenedor se apaga: `docker compose up -d` en `keycloak/`.
 

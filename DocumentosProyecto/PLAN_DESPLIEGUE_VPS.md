@@ -60,8 +60,8 @@ La lista definitiva sale de la fase 1. Esto es lo que ya sabemos.
 | # | Corrección | Quién |
 |---|---|---|
 | 2.1.1 | **Credenciales nuevas.** El repositorio es público y tiene en el historial la llave de Google y las de Supabase. Crear una **llave nueva de la cuenta de servicio de Google** y borrar la anterior. Al dejar de usar Supabase, **pausar o borrar el proyecto viejo** cuando el despliegue funcione | Equipo (requiere acceso a las cuentas) |
-| 2.1.2 | **Esquema portable a PostgreSQL estándar:** retirar `auth.uid()`, `auth.users` y las políticas de seguridad por fila (la API controla los permisos), incorporar las tres migraciones del 7 de diciembre, eliminar la tabla `documentos` y pasar las columnas de fecha y hora a `TIMESTAMPTZ` (hallazgo N1). Probarlo en un PostgreSQL local limpio con `TimeZone=UTC` | Claude |
-| 2.1.2b | Renombrar `SUPABASE_DATABASE_URL` a `DATABASE_URL` (aceptando la anterior por compatibilidad) y ~~retirar `@supabase/supabase-js` del frontend~~ (**hecho** el 8 de diciembre) | Claude |
+| 2.1.2 | **Esquema portable a PostgreSQL estándar:** retirar `auth.uid()`, `auth.users` y las políticas de seguridad por fila (la API controla los permisos), incorporar las tres migraciones del 7 de diciembre, eliminar la tabla `documentos` y pasar las columnas de fecha y hora a `TIMESTAMPTZ` (hallazgo N1). Probarlo en un PostgreSQL local limpio con `TimeZone=UTC`. **Hecho** (ver 2.4) | Claude |
+| 2.1.2b | ~~Renombrar `SUPABASE_DATABASE_URL` a `DATABASE_URL` (aceptando la anterior por compatibilidad) y retirar `@supabase/supabase-js` del frontend~~ **Hecho** | Claude |
 | 2.1.3 | Keycloak en modo producción: `start` en lugar de `start-dev`, nombre de host del dominio, HTTPS a través de Caddy, URLs de redirección del dominio y un secreto nuevo para `cardenas-admin` | Claude |
 | 2.1.4 | Correo saliente de Keycloak (SMTP) para la recuperación de contraseña. Opciones gratuitas: contraseña de aplicación de Gmail o un servicio con plan gratis. **Decidido y probado en local** (8 de diciembre): Gmail (`smtp.gmail.com`, puerto 587, StartTLS) con contraseña de aplicación de la cuenta nueva del proyecto. En el VPS se repite la misma configuración en el realm | Equipo crea la contraseña de aplicación; Claude configura |
 | 2.1.5 | Contenedores: Dockerfile de la API y del chatbot, compilación del frontend, y un `docker-compose` de producción con Caddy, API, chatbot, Keycloak y PostgreSQL (con el script que crea las dos bases y sus usuarios) | Claude |
@@ -87,12 +87,23 @@ La lista definitiva sale de la fase 1. Esto es lo que ya sabemos.
 | NF-06 HTTPS, NF-14 copias, monitoreo (Documento técnico §11) | Dependen del despliegue | Se resuelven en 2.1 y en la fase 3 |
 | `backend/README.md` | Describe Firebase | Reescribir |
 | Dependencias del frontend con versión `*` | Sin fijar | Fijar versiones |
-| Tabla `documentos` sin uso | Sobra en el esquema | Eliminar en el esquema nuevo |
+| Tabla `documentos` sin uso | ~~Sobra en el esquema~~ | **Hecho**: retirada del esquema nuevo |
 
 ### 2.3 Para evaluar (no bloquean el despliegue)
 
 - Cambiar el inicio de sesión de *password grant* al flujo estándar con PKCE (Keycloak lo recomienda; es un cambio mayor del frontend).
 - Dividir el paquete del frontend y optimizar las imágenes de la portada (carga más rápida).
+
+### 2.4 Avance
+
+| Fecha | Tarea | Resultado |
+|---|---|---|
+| 8 dic | 2.1.2 Esquema portable | `backend/config/schema.sql` reescrito para PostgreSQL estándar. Sin `auth.uid()`, sin seguridad por fila y sin la tabla `documentos`. Incluye la agenda, el actor de auditoría y las tres migraciones del 7 de diciembre. Columnas de momento en `TIMESTAMPTZ` e identificadores con `gen_random_uuid()`, sin extensiones. Se borraron `scripts/migration_agenda.sql` y `scripts/migration_audit_actor.sql`, que ya están incorporados |
+| 8 dic | Migraciones incorporadas | `migrate.js` crea el esquema y el seed en una transacción. Después aplica las migraciones pendientes de `config/migrations/`, cada una en su transacción, y las registra en `schema_migrations`. Si encuentra una base heredada sin ese control (la de Supabase), se detiene sin tocarla. Avisa si la base no usa `TimeZone=UTC` |
+| 8 dic | 2.1.2b `DATABASE_URL` | La API, `migrate.js` y `create-admin.js` leen `DATABASE_URL` y aceptan `SUPABASE_DATABASE_URL`. Se actualizó `backend/.env.example` |
+| 8 dic | Prueba | En PostgreSQL 17 limpio (Docker): la instalación, la segunda ejecución y el seed solo funcionan; una migración que falla se revierte. Con una segunda API apuntando a esa base pasó el recorrido completo de la tabla 7.2, salvo el chatbot. La prueba 9 da 2 funciones para el médico. Horas correctas (diferencia de 0 s con la hora real). La estructura resultante coincide con la de desarrollo, salvo los cambios buscados. Backend: 50 de 50 pruebas |
+
+**Hallazgo confirmado en la prueba (A6):** la base nueva acepta el mismo número con tipos distintos (CC y TI), pero la API todavía lo rechaza con 409 ("El número de documento ya está registrado"), porque la validación y la búsqueda usan solo el número. Se corrige con la tarea "Búsqueda de pacientes por tipo y número".
 
 ---
 

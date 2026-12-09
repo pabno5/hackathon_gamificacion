@@ -14,6 +14,7 @@
 const { Client } = require('pg');
 require('dotenv').config();
 const keycloak = require('../src/infrastructure/keycloak');
+const { connectionStringFromEnv } = require('../src/infrastructure/db');
 
 async function main() {
   const [email, password, nombres, apellidos, documento] = process.argv.slice(2);
@@ -33,7 +34,7 @@ async function main() {
   console.log('Usuario Keycloak creado:', authUid);
 
   // 2. Insertar persona + empleado vía SQL (rol admin)
-  const pg = new Client({ connectionString: process.env.SUPABASE_DATABASE_URL });
+  const pg = new Client({ connectionString: connectionStringFromEnv() });
   await pg.connect();
   try {
     await pg.query('BEGIN');

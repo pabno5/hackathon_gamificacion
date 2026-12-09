@@ -19,7 +19,7 @@ La aplicación está funcionalmente avanzada. La autenticación con Keycloak y l
 
 | Tarea del plan | Estado |
 |---|---|
-| 1.1 Levantar la aplicación en local con Keycloak y PostgreSQL | **Hecha** en el segundo equipo, con Keycloak en Docker y la base de desarrollo de Supabase (sección 8). Falta probar el esquema en un PostgreSQL local limpio (tarea 2.1.2) |
+| 1.1 Levantar la aplicación en local con Keycloak y PostgreSQL | **Hecha** en el segundo equipo, con Keycloak en Docker y la base de desarrollo de Supabase (sección 8). El esquema portable se probó después en un PostgreSQL 17 limpio en Docker (tarea 2.1.2) |
 | 1.2 Recorrido funcional por rol | **Hecha** (sección 8): 8 de 10 pruebas pasan tras las correcciones; 2 dependen de configuración (migración de gamificación y chatbot) |
 | 1.3 Revisión de código de los 16 commits integrados | Hecha (sección 2) |
 | 1.4 Matriz de brechas documentos frente a código | Hecha (sección 4) |
@@ -36,7 +36,7 @@ Las secciones 2 a 4 salen de leer el código y de pruebas puntuales sin base de 
 | # | Hallazgo | Dónde | Propuesta |
 |---|---|---|---|
 | C1 | **Registrar paciente nuevo falla.** El formulario de Citas no tiene campos de fecha de nacimiento ni dirección, pero los envía como texto vacío. La API rechaza la fecha vacía (`Invalid ISO date`). Comprobado con el validador de la API | `frontend/src/components/portal/CitasFlow.tsx` (creación del paciente) y `backend/src/modules/pacientes/pacientes.schema.js` | **Corregido.** El formulario envía `null` y la API trata el texto vacío como "sin dato" (`shared/utils/zodHelpers.js`, también en empleados). 5 pruebas nuevas |
-| C2 | **El esquema no se instala en PostgreSQL estándar.** Usa `auth.uid()` (en dos funciones y una política), que solo existe en Supabase, y activa la seguridad por fila en cinco tablas con 18 políticas pensadas para Supabase | `backend/config/schema.sql`, líneas 405 a 473 | Retirar la seguridad por fila y las funciones auxiliares: la API ya controla los permisos en cada ruta |
+| C2 | **El esquema no se instala en PostgreSQL estándar.** Usa `auth.uid()` (en dos funciones y una política), que solo existe en Supabase, y activa la seguridad por fila en cinco tablas con 18 políticas pensadas para Supabase | `backend/config/schema.sql`, líneas 405 a 473 | **Corregido** (Fase 2, tarea 2.1.2): esquema portable, probado en PostgreSQL 17 limpio |
 
 ### 2.2 Altos
 
@@ -82,10 +82,10 @@ Las secciones 2 a 4 salen de leer el código y de pruebas puntuales sin base de 
 
 | Área | Archivo | Qué depende de Supabase | Acción en la Fase 2 |
 |---|---|---|---|
-| Esquema | `backend/config/schema.sql` | `auth.uid()`, seguridad por fila y 18 políticas; comentarios | Retirar (C2) |
-| Conexión | `backend/src/infrastructure/db.js`, `scripts/migrate.js`, `scripts/create-admin.js` | Variable `SUPABASE_DATABASE_URL` | Renombrar a `DATABASE_URL`, aceptando la anterior |
+| Esquema | `backend/config/schema.sql` | `auth.uid()`, seguridad por fila y 18 políticas; comentarios | **Hecho** (C2) |
+| Conexión | `backend/src/infrastructure/db.js`, `scripts/migrate.js`, `scripts/create-admin.js` | Variable `SUPABASE_DATABASE_URL` | **Hecho**: `DATABASE_URL`, aceptando la anterior |
 | Panel de progreso | `frontend/src/pages/AdminDashboardPage.tsx`, `frontend/src/lib/supabaseClient.ts` | Supabase Realtime | **Hecho** (A1): consulta periódica; `supabaseClient.ts` y `@supabase/supabase-js` retirados |
-| Variables | `backend/.env.example`, `frontend/.env.example` | `SUPABASE_*`, `VITE_SUPABASE_*` | `frontend/.env.example` **hecho**; falta `backend/.env.example` (con el renombre a `DATABASE_URL`) |
+| Variables | `backend/.env.example`, `frontend/.env.example` | `SUPABASE_*`, `VITE_SUPABASE_*` | **Hecho** en los dos `.env.example` |
 | Textos | `server.js`, `package.json`, scripts SQL | Menciones a Supabase | Actualizar |
 
 Ni el backend ni el frontend usan ya la librería de Supabase.
@@ -169,7 +169,7 @@ Actualiza la sección 2 de `PLAN_DESPLIEGUE_VPS.md`.
 | Prioridad | Trabajo | Hallazgos |
 |---|---|---|
 | ~~1~~ | ~~Corregir el registro de pacientes~~ **Hecho** en el recorrido | C1 |
-| 2 | Esquema portable (con columnas `TIMESTAMPTZ`), variable `DATABASE_URL` y migraciones incorporadas | C2, N1, sección 3 |
+| ~~2~~ | ~~Esquema portable (con columnas `TIMESTAMPTZ`), variable `DATABASE_URL` y migraciones incorporadas~~ **Hecho** en la Fase 2 | C2, N1, sección 3 |
 | ~~3~~ | ~~Panel de progreso con consulta periódica; retirar Supabase del frontend~~ **Hecho** en el recorrido | A1 |
 | 4 | Endurecer Keycloak: MFA para administradores, política de contraseñas, bloqueo por intentos, contraseña inicial temporal, deshabilitar al desactivar, validar el tipo de token | A3, A4, A5, M2 |
 | 5 | Búsqueda de pacientes por tipo y número | A6 |
@@ -282,7 +282,7 @@ También se comprobó que la guía de inducción arranca sola en el primer ingre
 | N1 | **Todas las fechas y horas salían corridas 5 horas hacia el futuro**: "última actividad" del panel, auditoría, `created_at`… Las columnas son `TIMESTAMP` sin zona y guardan la hora UTC, pero `pg` las leía en la zona del servidor (Bogotá) | **Corregido** en `backend/src/infrastructure/db.js`: se leen como UTC, con su prueba. Requisito: la base debe usar `TimeZone=UTC`. En el esquema portable conviene pasar a `TIMESTAMPTZ` (tarea 2.1.2) |
 | N2 | La barra de progreso del encabezado mostraba porcentajes como **200%** mientras cargaba: el modo local contaba clics de sesiones anteriores | **Corregido** en `frontend/src/lib/progressTracker.ts` (solo cuenta botones registrados y tope de 100%) |
 | N3 | La agenda ofrece turnos los **sábados y domingos**: la configuración tiene jornada, pero no días de atención | Abierto. Decisión del equipo (sección 6) |
-| N4 | La base de desarrollo **no tiene aplicadas las migraciones del 7 de diciembre**: sigue la tabla `historias_clinicas`, el documento es único solo por número y la auditoría no acepta `SELECT` | Abierto. El código de `Union` funciona igual; afecta a la prueba 9. Se resuelve con el esquema portable en el VPS |
+| N4 | La base de desarrollo **no tiene aplicadas las migraciones del 7 de diciembre**: sigue la tabla `historias_clinicas`, el documento es único solo por número y la auditoría no acepta `SELECT` | Abierto solo en la base de desarrollo. El esquema portable ya las incluye: en una base nueva la prueba 9 da 2 funciones para el médico |
 | A2 | Confirmado en la pantalla: sede, EPS y especialidad del registro son **listas fijas inventadas** ("Sede Norte", "Sede Sur"…) que no vienen de la base y no se guardan | Abierto (decisión P6) |
 
 ### 8.3 Archivos modificados

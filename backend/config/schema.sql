@@ -1,20 +1,36 @@
 -- ============================================================
 -- SCHEMA — Clínica Cárdenas Visión
--- Fuente de verdad: DocumentosProyecto/SCHEMA.md (v1.0)
--- Motor: PostgreSQL 15 (Supabase) · Auth: Supabase Auth (auth.users)
+-- Motor: PostgreSQL estándar 13 o superior (probado en 17). Sin dependencias
+-- de Supabase: la autenticación es de Keycloak y los permisos los controla la
+-- API, por eso no hay seguridad por fila (RLS).
+--
+-- Instalación en una base vacía: `node scripts/migrate.js` (aplica este
+-- archivo, seed.sql y registra las migraciones ya incorporadas).
+--
+-- Incorpora: migración de la agenda (BE-02), actor en auditoría (BE-06) y las
+-- tres migraciones del 2026-12-07 (sin historia clínica, documento único por
+-- tipo y número, gamificación sin historias). Se retiró la tabla `documentos`
+-- (no se usaba).
+--
+-- Fechas y horas: las columnas de momento son TIMESTAMPTZ. Las de calendario
+-- (fecha_cita, hora_inicio…) son DATE/TIME sin zona: hora local de la clínica.
 -- ============================================================
 
--- 0. EXTENSIONES
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+-- ============================================================
+-- 0. CONTROL DE MIGRACIONES
+-- ============================================================
+CREATE TABLE schema_migrations (
+    nombre      VARCHAR(200) PRIMARY KEY,
+    aplicada_en TIMESTAMPTZ DEFAULT NOW() NOT NULL
+);
 
 -- ============================================================
 -- 1. PERSONAS (pacientes + empleados)
 -- ============================================================
 CREATE TABLE personas (
-    id_persona       UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id_persona       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tipo_documento   VARCHAR(10) NOT NULL,
-    numero_documento VARCHAR(30) UNIQUE NOT NULL,
+    numero_documento VARCHAR(30) NOT NULL,
     nombres          VARCHAR(100) NOT NULL,
     apellidos        VARCHAR(100) NOT NULL,
     fecha_nacimiento DATE,
@@ -22,10 +38,12 @@ CREATE TABLE personas (
     telefono_emergencia VARCHAR(20),
     correo           VARCHAR(150),
     direccion        VARCHAR(200),
-    created_at       TIMESTAMP DEFAULT NOW() NOT NULL,
-    updated_at       TIMESTAMP DEFAULT NOW() NOT NULL,
-    deleted_at       TIMESTAMP,
-    created_by       UUID
+    created_at       TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    updated_at       TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    deleted_at       TIMESTAMPTZ,
+    created_by       UUID,
+    -- Un mismo número puede existir con tipos distintos (CC y TI).
+    CONSTRAINT personas_tipo_numero_documento_key UNIQUE (tipo_documento, numero_documento)
 );
 CREATE INDEX idx_personas_numero_documento ON personas(numero_documento);
 CREATE INDEX idx_personas_correo ON personas(correo);
@@ -35,27 +53,27 @@ CREATE INDEX idx_personas_deleted_at ON personas(deleted_at) WHERE deleted_at IS
 -- 2. ROLES
 -- ============================================================
 CREATE TABLE roles (
-    id_rol      UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id_rol      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     nombre      VARCHAR(50) UNIQUE NOT NULL,
     descripcion TEXT,
     activo      BOOLEAN DEFAULT TRUE,
-    created_at  TIMESTAMP DEFAULT NOW() NOT NULL
+    created_at  TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
 
 -- ============================================================
 -- 3. EMPLEADOS
 -- ============================================================
 CREATE TABLE empleados (
-    id_empleado  UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id_empleado  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     id_persona   UUID NOT NULL UNIQUE REFERENCES personas(id_persona)
                      ON UPDATE CASCADE ON DELETE RESTRICT,
     id_rol       UUID NOT NULL REFERENCES roles(id_rol)
                      ON UPDATE CASCADE ON DELETE RESTRICT,
-    auth_uid     UUID UNIQUE,
+    auth_uid     UUID UNIQUE,  -- id del usuario en Keycloak (claim `sub`)
     activo       BOOLEAN DEFAULT TRUE,
     primer_login BOOLEAN DEFAULT TRUE,
-    created_at   TIMESTAMP DEFAULT NOW() NOT NULL,
-    updated_at   TIMESTAMP DEFAULT NOW() NOT NULL,
+    created_at   TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    updated_at   TIMESTAMPTZ DEFAULT NOW() NOT NULL,
     created_by   UUID REFERENCES empleados(id_empleado)
 );
 CREATE INDEX idx_empleados_auth_uid ON empleados(auth_uid);
@@ -72,12 +90,14 @@ ALTER TABLE personas
 -- 4. MÉDICOS
 -- ============================================================
 CREATE TABLE medicos (
-    id_medico       UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id_medico       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     id_empleado     UUID NOT NULL UNIQUE REFERENCES empleados(id_empleado)
                         ON UPDATE CASCADE ON DELETE RESTRICT,
     numero_licencia VARCHAR(50) UNIQUE NOT NULL,
-    created_at      TIMESTAMP DEFAULT NOW() NOT NULL,
-    updated_at      TIMESTAMP DEFAULT NOW() NOT NULL,
+    almuerzo_inicio TIME,
+    almuerzo_fin    TIME,
+    created_at      TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    updated_at      TIMESTAMPTZ DEFAULT NOW() NOT NULL,
     created_by      UUID REFERENCES empleados(id_empleado)
 );
 
@@ -85,12 +105,12 @@ CREATE TABLE medicos (
 -- 5. ESPECIALIDADES
 -- ============================================================
 CREATE TABLE especialidades (
-    id_especialidad UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id_especialidad UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     nombre          VARCHAR(100) UNIQUE NOT NULL,
     descripcion     TEXT,
     activa          BOOLEAN DEFAULT TRUE,
-    created_at      TIMESTAMP DEFAULT NOW() NOT NULL,
-    updated_at      TIMESTAMP DEFAULT NOW() NOT NULL,
+    created_at      TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    updated_at      TIMESTAMPTZ DEFAULT NOW() NOT NULL,
     created_by      UUID REFERENCES empleados(id_empleado)
 );
 
@@ -98,12 +118,12 @@ CREATE TABLE especialidades (
 -- 6. MÉDICO ↔ ESPECIALIDAD (N:N)
 -- ============================================================
 CREATE TABLE medico_especialidad (
-    id_medico_especialidad UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id_medico_especialidad UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     id_medico              UUID NOT NULL REFERENCES medicos(id_medico)
                                ON UPDATE CASCADE ON DELETE CASCADE,
     id_especialidad        UUID NOT NULL REFERENCES especialidades(id_especialidad)
                                ON UPDATE CASCADE ON DELETE CASCADE,
-    created_at             TIMESTAMP DEFAULT NOW() NOT NULL,
+    created_at             TIMESTAMPTZ DEFAULT NOW() NOT NULL,
     created_by             UUID REFERENCES empleados(id_empleado),
     UNIQUE (id_medico, id_especialidad)
 );
@@ -112,15 +132,15 @@ CREATE TABLE medico_especialidad (
 -- 7. SEDES
 -- ============================================================
 CREATE TABLE sedes (
-    id_sede            UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id_sede            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     nombre             VARCHAR(100) NOT NULL,
     direccion          VARCHAR(200),
     telefono           VARCHAR(20),
     ciudad             VARCHAR(100),
     google_calendar_id VARCHAR(255),
     activa             BOOLEAN DEFAULT TRUE,
-    created_at         TIMESTAMP DEFAULT NOW() NOT NULL,
-    updated_at         TIMESTAMP DEFAULT NOW() NOT NULL,
+    created_at         TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    updated_at         TIMESTAMPTZ DEFAULT NOW() NOT NULL,
     created_by         UUID REFERENCES empleados(id_empleado)
 );
 
@@ -128,13 +148,13 @@ CREATE TABLE sedes (
 -- 8. MÉDICO ↔ SEDE (N:N)
 -- ============================================================
 CREATE TABLE medico_sede (
-    id_medico_sede UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id_medico_sede UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     id_medico      UUID NOT NULL REFERENCES medicos(id_medico)
                        ON UPDATE CASCADE ON DELETE CASCADE,
     id_sede        UUID NOT NULL REFERENCES sedes(id_sede)
                        ON UPDATE CASCADE ON DELETE CASCADE,
     activo         BOOLEAN DEFAULT TRUE,
-    created_at     TIMESTAMP DEFAULT NOW() NOT NULL,
+    created_at     TIMESTAMPTZ DEFAULT NOW() NOT NULL,
     created_by     UUID REFERENCES empleados(id_empleado),
     UNIQUE (id_medico, id_sede)
 );
@@ -148,7 +168,7 @@ CREATE TYPE estado_cita AS ENUM (
 CREATE TYPE canal_cita AS ENUM ('presencial','telefonico');
 
 CREATE TABLE citas (
-    id_cita                  UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id_cita                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     id_paciente              UUID NOT NULL REFERENCES personas(id_persona)
                                  ON UPDATE CASCADE ON DELETE RESTRICT,
     id_medico                UUID NOT NULL REFERENCES medicos(id_medico)
@@ -165,40 +185,47 @@ CREATE TABLE citas (
     canal                    canal_cita NOT NULL,
     motivo_cancelacion       TEXT,
     google_calendar_event_id VARCHAR(255) UNIQUE,
-    created_at               TIMESTAMP DEFAULT NOW() NOT NULL,
-    updated_at               TIMESTAMP DEFAULT NOW() NOT NULL,
+    created_at               TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    updated_at               TIMESTAMPTZ DEFAULT NOW() NOT NULL,
     created_by               UUID REFERENCES empleados(id_empleado),
     updated_by               UUID REFERENCES empleados(id_empleado),
-    deleted_at               TIMESTAMP
+    deleted_at               TIMESTAMPTZ
 );
 CREATE INDEX idx_citas_paciente ON citas(id_paciente);
 CREATE INDEX idx_citas_medico ON citas(id_medico);
 CREATE INDEX idx_citas_sede ON citas(id_sede);
 CREATE INDEX idx_citas_fecha ON citas(fecha_cita);
 CREATE INDEX idx_citas_estado ON citas(estado);
-CREATE INDEX idx_citas_gcal ON citas(google_calendar_event_id);
 CREATE INDEX idx_citas_activas ON citas(fecha_cita, id_medico) WHERE deleted_at IS NULL;
 ALTER TABLE citas ADD CONSTRAINT chk_cita_horas CHECK (hora_fin > hora_inicio);
 ALTER TABLE citas ADD CONSTRAINT chk_motivo_cancelacion
     CHECK (estado != 'cancelada' OR motivo_cancelacion IS NOT NULL);
 
 -- ============================================================
--- 10. DOCUMENTOS
+-- 10. AGENDA: CONFIGURACIÓN GLOBAL Y BLOQUEOS
 -- ============================================================
-CREATE TABLE documentos (
-    id_documento   UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    id_persona     UUID NOT NULL REFERENCES personas(id_persona)
-                       ON UPDATE CASCADE ON DELETE RESTRICT,
-    tipo_documento VARCHAR(50) NOT NULL,
-    nombre_archivo VARCHAR(255),
-    enlace         TEXT NOT NULL,
-    tamanio_bytes  BIGINT,
-    mime_type      VARCHAR(100),
-    created_at     TIMESTAMP DEFAULT NOW() NOT NULL,
-    created_by     UUID REFERENCES empleados(id_empleado),
-    deleted_at     TIMESTAMP
+-- Jornada global (un solo registro, editable por el administrador).
+CREATE TABLE configuracion_agenda (
+    id                 INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    jornada_inicio     TIME NOT NULL DEFAULT '06:00',
+    jornada_fin        TIME NOT NULL DEFAULT '17:00',
+    duracion_slot_min  INT  NOT NULL DEFAULT 30 CHECK (duracion_slot_min BETWEEN 5 AND 240),
+    updated_at         TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
-CREATE INDEX idx_documentos_persona ON documentos(id_persona);
+
+-- Bloqueos puntuales por médico (vacaciones, reuniones, ausencias).
+CREATE TABLE bloqueos_agenda (
+    id_bloqueo  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id_medico   UUID NOT NULL REFERENCES medicos(id_medico) ON DELETE CASCADE,
+    fecha       DATE NOT NULL,
+    hora_inicio TIME NOT NULL,
+    hora_fin    TIME NOT NULL,
+    motivo      VARCHAR(255),
+    created_at  TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    created_by  UUID REFERENCES empleados(id_empleado),
+    CHECK (hora_fin > hora_inicio)
+);
+CREATE INDEX idx_bloqueos_medico_fecha ON bloqueos_agenda(id_medico, fecha);
 
 -- 11. (Historia clínica retirada: la gestiona la clínica en su propio sistema)
 
@@ -206,14 +233,14 @@ CREATE INDEX idx_documentos_persona ON documentos(id_persona);
 -- 12. GAMIFICACIÓN — CATÁLOGO DE FEATURES
 -- ============================================================
 CREATE TABLE gamificacion_features (
-    id_feature  UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id_feature  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     codigo      VARCHAR(10) UNIQUE NOT NULL,
     nombre      VARCHAR(100) NOT NULL,
     descripcion TEXT,
     rol         VARCHAR(50) NOT NULL CHECK (rol IN ('recepcionista','medico','admin')),
     orden       INTEGER NOT NULL,
     activa      BOOLEAN DEFAULT TRUE,
-    created_at  TIMESTAMP DEFAULT NOW() NOT NULL
+    created_at  TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
 CREATE INDEX idx_gf_rol ON gamificacion_features(rol) WHERE activa = TRUE;
 
@@ -221,15 +248,15 @@ CREATE INDEX idx_gf_rol ON gamificacion_features(rol) WHERE activa = TRUE;
 -- 13. GAMIFICACIÓN — PROGRESO POR EMPLEADO
 -- ============================================================
 CREATE TABLE gamificacion_progreso (
-    id_progreso  UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id_progreso  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     id_empleado  UUID NOT NULL REFERENCES empleados(id_empleado)
                      ON UPDATE CASCADE ON DELETE CASCADE,
     id_feature   UUID NOT NULL REFERENCES gamificacion_features(id_feature)
                      ON UPDATE CASCADE ON DELETE CASCADE,
     visitada     BOOLEAN DEFAULT FALSE,
-    fecha_visita TIMESTAMP,
-    created_at   TIMESTAMP DEFAULT NOW() NOT NULL,
-    updated_at   TIMESTAMP DEFAULT NOW() NOT NULL,
+    fecha_visita TIMESTAMPTZ,
+    created_at   TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    updated_at   TIMESTAMPTZ DEFAULT NOW() NOT NULL,
     UNIQUE (id_empleado, id_feature)
 );
 CREATE INDEX idx_gp_empleado ON gamificacion_progreso(id_empleado);
@@ -239,14 +266,14 @@ CREATE INDEX idx_gp_empleado_visitada ON gamificacion_progreso(id_empleado, visi
 -- 14. GAMIFICACIÓN — SESIONES DE TOUR
 -- ============================================================
 CREATE TABLE gamificacion_sesiones_tour (
-    id_sesion           UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id_sesion           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     id_empleado         UUID NOT NULL REFERENCES empleados(id_empleado)
                             ON UPDATE CASCADE ON DELETE CASCADE,
     activado_por        UUID REFERENCES empleados(id_empleado),
     motivo_reactivacion TEXT,
     completado          BOOLEAN DEFAULT FALSE,
-    fecha_completado    TIMESTAMP,
-    created_at          TIMESTAMP DEFAULT NOW() NOT NULL
+    fecha_completado    TIMESTAMPTZ,
+    created_at          TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
 CREATE INDEX idx_tour_empleado ON gamificacion_sesiones_tour(id_empleado);
 
@@ -256,14 +283,16 @@ CREATE INDEX idx_tour_empleado ON gamificacion_sesiones_tour(id_empleado);
 CREATE TABLE audit_log (
     id_audit         BIGSERIAL PRIMARY KEY,
     tabla_afectada   VARCHAR(100) NOT NULL,
-    accion           VARCHAR(10) NOT NULL CHECK (accion IN ('INSERT','UPDATE','DELETE')),
+    -- SELECT: consultas de pacientes por documento, registradas por la API.
+    accion           VARCHAR(10) NOT NULL,
     id_registro      UUID,
     datos_anteriores JSONB,
     datos_nuevos     JSONB,
     id_empleado      UUID REFERENCES empleados(id_empleado),
     ip_address       VARCHAR(45),
     user_agent       VARCHAR(500),
-    created_at       TIMESTAMP DEFAULT NOW() NOT NULL
+    created_at       TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    CONSTRAINT audit_log_accion_check CHECK (accion IN ('INSERT','UPDATE','DELETE','SELECT'))
 );
 CREATE INDEX idx_audit_tabla ON audit_log(tabla_afectada);
 CREATE INDEX idx_audit_registro ON audit_log(id_registro);
@@ -400,74 +429,10 @@ JOIN especialidades me    ON mesp.id_especialidad = me.id_especialidad AND me.ac
 WHERE emp.activo = TRUE;
 
 -- ============================================================
--- 18. RLS — Row Level Security
+-- 18. MIGRACIONES YA INCORPORADAS EN ESTE ESQUEMA
 -- ============================================================
-ALTER TABLE personas              ENABLE ROW LEVEL SECURITY;
-ALTER TABLE empleados             ENABLE ROW LEVEL SECURITY;
-ALTER TABLE citas                 ENABLE ROW LEVEL SECURITY;
-ALTER TABLE gamificacion_progreso ENABLE ROW LEVEL SECURITY;
-ALTER TABLE audit_log             ENABLE ROW LEVEL SECURITY;
-
-CREATE OR REPLACE FUNCTION get_rol_actual()
-RETURNS VARCHAR AS $$
-    SELECT r.nombre
-    FROM empleados e
-    JOIN roles r ON e.id_rol = r.id_rol
-    WHERE e.auth_uid = auth.uid() AND e.activo = TRUE
-    LIMIT 1;
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
-
-CREATE OR REPLACE FUNCTION get_empleado_actual()
-RETURNS UUID AS $$
-    SELECT id_empleado FROM empleados
-    WHERE auth_uid = auth.uid() AND activo = TRUE
-    LIMIT 1;
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
-
-CREATE POLICY "empleados_leen_personas" ON personas FOR SELECT
-    USING (get_rol_actual() IS NOT NULL);
-CREATE POLICY "recepcionista_admin_crean_personas" ON personas FOR INSERT
-    WITH CHECK (get_rol_actual() IN ('recepcionista','admin'));
-CREATE POLICY "recepcionista_admin_editan_personas" ON personas FOR UPDATE
-    USING (get_rol_actual() IN ('recepcionista','admin'));
-
-CREATE POLICY "recepcionista_admin_ven_citas" ON citas FOR SELECT
-    USING (get_rol_actual() IN ('recepcionista','admin'));
-CREATE POLICY "medico_ve_sus_citas" ON citas FOR SELECT
-    USING (
-        get_rol_actual() = 'medico'
-        AND id_medico = (SELECT id_medico FROM medicos WHERE id_empleado = get_empleado_actual())
-    );
-
-
-CREATE POLICY "empleado_ve_su_progreso" ON gamificacion_progreso FOR SELECT
-    USING (id_empleado = get_empleado_actual() OR get_rol_actual() = 'admin');
-CREATE POLICY "empleado_actualiza_su_progreso" ON gamificacion_progreso FOR UPDATE
-    USING (id_empleado = get_empleado_actual());
-
-CREATE POLICY "admin_lee_audit" ON audit_log FOR SELECT
-    USING (get_rol_actual() = 'admin');
-
--- Tablas de referencia: lectura para cualquier empleado autenticado.
--- Necesario para Supabase Realtime y queries directas del frontend.
-CREATE POLICY "empleados_leen_roles" ON roles FOR SELECT
-    USING (get_rol_actual() IS NOT NULL);
-CREATE POLICY "empleados_leen_sedes" ON sedes FOR SELECT
-    USING (get_rol_actual() IS NOT NULL);
-CREATE POLICY "empleados_leen_especialidades" ON especialidades FOR SELECT
-    USING (get_rol_actual() IS NOT NULL);
-CREATE POLICY "empleados_leen_features" ON gamificacion_features FOR SELECT
-    USING (get_rol_actual() IS NOT NULL);
-CREATE POLICY "empleados_leen_medicos" ON medicos FOR SELECT
-    USING (get_rol_actual() IS NOT NULL);
-CREATE POLICY "empleados_leen_medico_especialidad" ON medico_especialidad FOR SELECT
-    USING (get_rol_actual() IS NOT NULL);
-CREATE POLICY "empleados_leen_medico_sede" ON medico_sede FOR SELECT
-    USING (get_rol_actual() IS NOT NULL);
-CREATE POLICY "empleados_leen_documentos" ON documentos FOR SELECT
-    USING (get_rol_actual() IS NOT NULL);
-CREATE POLICY "empleado_ve_sus_sesiones_tour" ON gamificacion_sesiones_tour FOR SELECT
-    USING (id_empleado = get_empleado_actual() OR get_rol_actual() = 'admin');
--- Empleados: cada uno se ve a sí mismo; admin ve todos
-CREATE POLICY "empleado_se_ve" ON empleados FOR SELECT
-    USING (auth_uid = auth.uid() OR get_rol_actual() = 'admin');
+-- migrate.js no las vuelve a aplicar sobre una base creada con este archivo.
+INSERT INTO schema_migrations (nombre) VALUES
+    ('2026-12-07_documento_unico_por_tipo.sql'),
+    ('2026-12-07_gamificacion_sin_historias.sql'),
+    ('2026-12-07_quitar_historias_clinicas.sql');

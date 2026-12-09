@@ -1,10 +1,10 @@
 /**
- * Pool singleton de PostgreSQL (Supabase pooler).
+ * Pool singleton de PostgreSQL.
  *
  * Antes había 13 pools separados — cada uno reservaba conexiones del
- * Supabase pooler hasta agotar la cuota. Singleton arregla eso.
+ * servidor hasta agotar la cuota. Singleton arregla eso.
  *
- * Tamaño máx: 10 (suficiente para un Express monolito en Railway free).
+ * Tamaño máx: 10 por defecto (PG_POOL_MAX).
  */
 const { Pool, types } = require('pg');
 require('dotenv').config();
@@ -23,20 +23,30 @@ types.setTypeParser(types.builtins.DATE, (valor) => valor);
 // que todas las fechas salían corridas 5 horas hacia el futuro (p. ej. «última
 // actividad» del dashboard o la auditoría). Se leen como UTC.
 // Requisito: la base debe usar TimeZone=UTC (Supabase y la imagen oficial de
-// PostgreSQL lo traen por defecto). El esquema portable debería usar TIMESTAMPTZ.
+// PostgreSQL lo traen por defecto). El esquema portable (config/schema.sql) ya usa
+// TIMESTAMPTZ, que `pg` lee bien sin esto; se mantiene para bases heredadas.
 function parseTimestampUTC(valor) {
   return valor == null ? null : new Date(`${valor.replace(' ', 'T')}Z`);
 }
 types.setTypeParser(types.builtins.TIMESTAMP, parseTimestampUTC);
 
+/**
+ * Cadena de conexión: DATABASE_URL. Se acepta SUPABASE_DATABASE_URL (nombre
+ * anterior) para no romper los .env existentes.
+ */
+function connectionStringFromEnv(env = process.env) {
+  const connectionString = env.DATABASE_URL || env.SUPABASE_DATABASE_URL;
+  if (!connectionString) {
+    throw new Error('DATABASE_URL no está definido');
+  }
+  return connectionString;
+}
+
 let pool = null;
 
 function getPool() {
   if (!pool) {
-    const connectionString = process.env.SUPABASE_DATABASE_URL;
-    if (!connectionString) {
-      throw new Error('SUPABASE_DATABASE_URL no está definido');
-    }
+    const connectionString = connectionStringFromEnv();
     pool = new Pool({
       connectionString,
       max: parseInt(process.env.PG_POOL_MAX, 10) || 10,
@@ -110,4 +120,4 @@ async function withActor(idEmpleado, fn) {
   }
 }
 
-module.exports = { getPool, queryAs, withActor, setActor, parseTimestampUTC };
+module.exports = { getPool, queryAs, withActor, setActor, parseTimestampUTC, connectionStringFromEnv };

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { setActor, queryAs, withActor } = require('./db');
+const { setActor, queryAs, withActor, connectionStringFromEnv } = require('./db');
 
 test('db expone helpers de auditoría', () => {
   assert.strictEqual(typeof setActor, 'function');
@@ -38,4 +38,14 @@ test('TIMESTAMP sin zona se interpreta como UTC (no en la zona del servidor)', (
   assert.strictEqual(parseTimestampUTC(null), null);
   // el parser quedó registrado para el tipo TIMESTAMP
   assert.strictEqual(types.getTypeParser(types.builtins.TIMESTAMP)('2026-01-01 00:00:00').toISOString(), '2026-01-01T00:00:00.000Z');
+});
+
+test('connectionStringFromEnv usa DATABASE_URL y acepta el nombre anterior', () => {
+  assert.strictEqual(connectionStringFromEnv({ DATABASE_URL: 'postgres://a' }), 'postgres://a');
+  assert.strictEqual(connectionStringFromEnv({ SUPABASE_DATABASE_URL: 'postgres://b' }), 'postgres://b');
+  assert.strictEqual(
+    connectionStringFromEnv({ DATABASE_URL: 'postgres://a', SUPABASE_DATABASE_URL: 'postgres://b' }),
+    'postgres://a'
+  );
+  assert.throws(() => connectionStringFromEnv({}), /DATABASE_URL no está definido/);
 });

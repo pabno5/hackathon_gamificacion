@@ -208,7 +208,7 @@ Sin cambios en esta versión.
 | Tabla | Situación |
 |---|---|
 | `historias_clinicas` | Eliminada por la migración `2026-12-07_quitar_historias_clinicas.sql` |
-| `documentos` | Sigue en el esquema, pero ningún código la usa. Se recomienda eliminarla |
+| `documentos` | Retirada del esquema: ningún código la usaba |
 
 ### 4.2 Tipos, vistas y disparadores
 
@@ -223,17 +223,15 @@ Sin cambios en esta versión.
 
 | Archivo | Función |
 |---|---|
-| `backend/config/schema.sql` | Esquema completo: tablas, tipos, índices, disparadores, vistas y políticas |
+| `backend/config/schema.sql` | Esquema completo para PostgreSQL estándar: tablas, tipos, índices, disparadores y vistas. Ya incluye la agenda, el registro del actor en la auditoría y las migraciones de diciembre |
 | `backend/config/seed.sql` | Roles, sede, especialidades y las 16 funciones de gamificación activas |
-| `backend/scripts/migration_agenda.sql` | Horarios, almuerzo y bloqueos |
-| `backend/scripts/migration_audit_actor.sql` | Registro del empleado que realiza cada cambio |
 | `backend/config/migrations/2026-12-07_documento_unico_por_tipo.sql` | Documento único por tipo y número; auditoría de consultas |
 | `backend/config/migrations/2026-12-07_gamificacion_sin_historias.sql` | Desactiva las funciones de historia clínica y borra su progreso |
 | `backend/config/migrations/2026-12-07_quitar_historias_clinicas.sql` | Elimina la tabla de historias clínicas. Exige un respaldo previo, que según el archivo se guarda fuera de git |
-| `backend/scripts/migrate.js` | Ejecuta el esquema y los datos de partida (`--reset` borra todo; usar con cuidado) |
+| `backend/scripts/migrate.js` | En una base vacía crea el esquema y los datos de partida; después aplica las migraciones pendientes de `config/migrations/` y las registra en la tabla `schema_migrations`. No toca una base creada antes de ese control (`--reset` borra todo; usar con cuidado) |
 | `backend/scripts/create-admin.js` | Crea el primer administrador en Keycloak y su registro de empleado |
 
-**Las migraciones de diciembre se aplican a mano**, en el orden de su nombre, sobre una base existente. Una instalación nueva ya parte del esquema actualizado.
+Una instalación nueva parte del esquema actualizado y ya registra como aplicadas las migraciones de diciembre. En la base de desarrollo, creada antes de este control, las migraciones se aplican a mano y con respaldo. Las migraciones nuevas se agregan a `config/migrations/` con prefijo de fecha y sin `BEGIN`/`COMMIT` (el script ejecuta cada una en su propia transacción).
 
 ---
 
@@ -345,10 +343,10 @@ La API reenvía al chatbot la subida y eliminación de PDF, con el secreto inter
 | Recuperación de contraseña | Hecho | Probada con Gmail (contraseña de aplicación) en el entorno de pruebas; configurar el mismo SMTP en el realm del servidor |
 | Script del administrador inicial | Hecho | — |
 | Dependencia de Supabase en el backend | Retirada | — |
-| Esquema de base de datos | **Pendiente** | `schema.sql` todavía usa `auth.uid()` (en dos funciones y una política) y la cabecera menciona `auth.users`, que solo existen en Supabase. En PostgreSQL estándar el esquema no se ejecuta tal cual. Se recomienda retirar las políticas de seguridad por fila y dejar la autorización a la API, que ya la aplica |
-| Variable de conexión | Pendiente | El backend sigue leyendo `SUPABASE_DATABASE_URL`. Funciona con cualquier PostgreSQL, pero conviene renombrarla |
+| Esquema de base de datos | Hecho | `schema.sql` ya no usa funciones ni políticas de Supabase: la autorización la aplica la API. Probado en un PostgreSQL 17 limpio, con el recorrido de pruebas completo |
+| Variable de conexión | Hecho | `DATABASE_URL`; se acepta el nombre anterior `SUPABASE_DATABASE_URL` |
 | Actualización del panel de progreso | Hecho | Consulta periódica a la API cada 30 segundos; se retiró Supabase del frontend |
-| Fechas y horas | Hecho | Las columnas de fecha y hora se guardan en UTC sin zona; la API ya las lee como UTC. Requisito: el servidor PostgreSQL debe usar la zona UTC. Al rehacer el esquema conviene usar columnas con zona (`TIMESTAMPTZ`) |
+| Fechas y horas | Hecho | Las columnas de fecha y hora se guardan en UTC sin zona; la API ya las lee como UTC. Requisito: el servidor PostgreSQL debe usar la zona UTC. El esquema nuevo usa columnas con zona (`TIMESTAMPTZ`) |
 | Keycloak en producción | Pendiente | Hoy se ejecuta en modo desarrollo (`start-dev`), sin HTTPS y con las URLs de `localhost` en el realm. Producción requiere modo `start`, HTTPS, URLs del dominio de la clínica y un secreto nuevo para `cardenas-admin` |
 
 ---
@@ -386,7 +384,7 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 
 | Variable | Obligatoria | Descripción |
 |---|:---:|---|
-| `SUPABASE_DATABASE_URL` | Sí | Cadena de conexión a PostgreSQL (cualquier servidor, pese al nombre) |
+| `DATABASE_URL` | Sí | Cadena de conexión a PostgreSQL (se acepta también el nombre anterior `SUPABASE_DATABASE_URL`). La base debe usar la zona UTC |
 | `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID` | Sí | Servidor de Keycloak, realm (`Cardenas`) y cliente del portal (`cardenas-app`) |
 | `KEYCLOAK_ADMIN_CLIENT_ID`, `KEYCLOAK_ADMIN_CLIENT_SECRET` | Sí | Cliente de administración (`cardenas-admin`) y su secreto |
 | `PORT` | No | Puerto (por defecto 3000) |
@@ -452,7 +450,6 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 | El campo de archivo adjunto de citas no guarda el archivo | Ocultarlo o implementar el almacenamiento |
 | Notificaciones (WhatsApp y correo) no implementadas | Desarrollar según los requerimientos NOT-01 a NOT-06 |
 | La agenda ofrece turnos los sábados y domingos: la configuración tiene jornada, pero no días de atención | Confirmar los días de atención de la clínica y agregarlos a la configuración |
-| La tabla `documentos` no se usa | Eliminar del esquema |
 
 ### 12.3 Calidad y mantenimiento
 
@@ -460,14 +457,13 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 |---|---|
 | Pruebas: 10 archivos con 49 pruebas unitarias en el backend, todas pasan. No hay pruebas automáticas de integración ni del frontend. El 8 de diciembre se hizo un recorrido manual de punta a punta con Keycloak local (inicio de sesión por rol, registro de pacientes, agendamiento, cancelación y desactivación de empleados) | Automatizar ese recorrido como pruebas de integración con un Keycloak de prueba |
 | `backend/README.md` describe Firebase | Reescribir |
-| El esquema no es portable a PostgreSQL estándar (sección 8) | Corregir antes de instalar en el servidor de la clínica |
 | Frontend: un único paquete de 1,2 MB e imágenes de portada de 1,3 a 1,6 MB | Dividir el código y optimizar las imágenes |
 | Sin pruebas de carga | Antes de la entrega (requerimiento NF-12) |
 
 ### 12.4 Alcance pendiente
 
 - Aplicar las tres migraciones del 7 de diciembre en la base de desarrollo (hoy todavía tiene la tabla de historias clínicas y las 22 funciones de gamificación activas), con respaldo previo.
-- Completar la migración (sección 8): esquema y Keycloak de producción.
+- Completar la migración (sección 8): Keycloak de producción.
 - Resolver el registro de pacientes (sección 9).
 - Integración con el sistema de historias clínicas (INT-01 a INT-04), pendiente de información.
 - Notificaciones por WhatsApp Business (NOT-01 a NOT-06).
