@@ -16,6 +16,19 @@ class AuthController {
     res.json(ApiResponse.success(result));
   });
 
+  /** Primer ingreso: cambia la contraseña inicial y devuelve la sesión (como login). */
+  cambiarPasswordInicial = asyncHandler(async (req, res) => {
+    const { email, password, nueva } = req.body || {};
+    if ([email, password, nueva].some((v) => typeof v !== 'string' || !v)) {
+      throw new ValidationError('email, password y nueva son requeridos');
+    }
+    if (nueva.length < 8 || nueva.length > 72) {
+      throw new ValidationError('La contraseña nueva debe tener entre 8 y 72 caracteres');
+    }
+    const result = await this.service.cambiarContrasenaInicial(email, password, nueva);
+    res.json(ApiResponse.success(result, 'Contraseña actualizada'));
+  });
+
   refresh = asyncHandler(async (req, res) => {
     const { refresh_token } = req.body || {};
     if (typeof refresh_token !== 'string' || !refresh_token) throw new ValidationError('refresh_token es requerido');

@@ -48,7 +48,7 @@ export default function EmpleadosAdmin() {
         ...form,
         telefono: form.telefono || null,
       });
-      toast.success("Empleado creado");
+      toast.success("Empleado creado. Deberá cambiar la contraseña en su primer ingreso.");
       try { notifyClick("A-03"); } catch { /* noop */ }
       setForm({ ...VACIO });
       setMostrarForm(false);
@@ -127,6 +127,7 @@ export default function EmpleadosAdmin() {
           <div className="flex flex-col gap-2">
             <Label>Contraseña temporal</Label>
             <Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required minLength={8} placeholder="Mínimo 8 caracteres" />
+            <p className="text-xs text-gray-500">El empleado la cambia por una propia en su primer ingreso.</p>
           </div>
           <div className="flex flex-col gap-2">
             <Label>Rol</Label>

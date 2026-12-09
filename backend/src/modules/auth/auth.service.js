@@ -1,7 +1,7 @@
 const { getPool, queryAs } = require('../../infrastructure/db');
 const keycloak = require('../../infrastructure/keycloak');
 const {
-  UnauthorizedError, NotFoundError, ForbiddenError,
+  UnauthorizedError, NotFoundError, ForbiddenError, ValidationError,
 } = require('../../shared/errors/AppError');
 const { esUrlPermitida } = require('../../shared/utils/origins');
 
@@ -13,7 +13,12 @@ class AuthService {
    * Valida que el usuario esté vinculado a un empleado activo.
    */
   async login(email, password) {
-    const tokens = await keycloak.login(email, password);
+    let tokens;
+    try {
+      tokens = await keycloak.login(email, password);
+    } catch (e) {
+      throw this.traducirRechazo(e);
+    }
     // Mensaje genérico: no distinguir "correo no existe" de "contraseña incorrecta".
     if (!tokens) throw new UnauthorizedError('Credenciales inválidas');
     const { sub, email: correo } = await keycloak.verificarToken(tokens.access_token);
@@ -31,6 +36,58 @@ class AuthService {
     if (!perfil.activo) throw new ForbiddenError('Empleado desactivado', 'EMPLEADO_DESACTIVADO');
 
     return { session: tokens, user: { id: sub, email: correo }, perfil };
+  }
+
+  /**
+   * Rechazos de Keycloak por el estado de la cuenta → error para el cliente.
+   * 'deshabilitado' lo da Keycloak aunque la contraseña sea incorrecta: revela
+   * que el correo es de un empleado desactivado (aceptado para conservar el
+   * mensaje claro de M4; el límite de intentos frena las pruebas masivas).
+   */
+  traducirRechazo(e) {
+    if (!(e instanceof keycloak.LoginRechazado)) return e;
+    if (e.motivo === 'cambio_requerido') {
+      return new ForbiddenError('Debes cambiar tu contraseña inicial para continuar', 'CAMBIO_CONTRASENA_REQUERIDO');
+    }
+    return new ForbiddenError('Empleado desactivado', 'EMPLEADO_DESACTIVADO');
+  }
+
+  /**
+   * Primer ingreso: cambia la contraseña inicial (temporal) por una definitiva y
+   * devuelve la sesión, igual que login. Keycloak solo responde "cuenta sin
+   * terminar de configurar" si la contraseña actual es correcta: eso la verifica.
+   */
+  async cambiarContrasenaInicial(email, actual, nueva) {
+    if (actual === nueva) throw new ValidationError('La contraseña nueva debe ser distinta de la inicial');
+    let tokens;
+    try {
+      tokens = await keycloak.login(email, actual);
+    } catch (e) {
+      if (!(e instanceof keycloak.LoginRechazado) || e.motivo !== 'cambio_requerido') throw this.traducirRechazo(e);
+    }
+    if (tokens === null) throw new UnauthorizedError('Credenciales inválidas');
+    if (tokens) {
+      await keycloak.logout(tokens.refresh_token).catch(() => {});
+      throw new ValidationError('Tu cuenta no tiene un cambio de contraseña pendiente');
+    }
+
+    const id = await keycloak.buscarIdPorCorreo(email);
+    let perfil;
+    try {
+      perfil = id && await this.perfilPorAuthUid(id);
+    } catch (e) {
+      if (!(e instanceof NotFoundError)) throw e;
+    }
+    if (!perfil) throw new ForbiddenError('Usuario autenticado sin empleado vinculado', 'EMPLEADO_NO_VINCULADO');
+    if (!perfil.activo) throw new ForbiddenError('Empleado desactivado', 'EMPLEADO_DESACTIVADO');
+
+    try {
+      await keycloak.fijarContrasena(id, nueva);
+    } catch (e) {
+      if (e.politica) throw new ValidationError(e.message);
+      throw e;
+    }
+    return this.login(email, nueva);
   }
 
   /** Renueva el access token. */

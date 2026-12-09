@@ -35,11 +35,38 @@ async function verificarToken(token) {
   return payload;
 }
 
-/** { access_token, refresh_token, expires_in } o null si las credenciales no son válidas. */
+/**
+ * Keycloak rechazó un inicio de sesión por el estado de la cuenta, no por las
+ * credenciales. motivo:
+ *  - 'cambio_requerido': la contraseña es correcta pero es temporal (acción
+ *    UPDATE_PASSWORD pendiente). Keycloak valida la contraseña antes de decirlo.
+ *  - 'deshabilitado': el usuario está deshabilitado (Keycloak lo dice aunque la
+ *    contraseña sea incorrecta).
+ */
+class LoginRechazado extends Error {
+  constructor(motivo) {
+    super(`Inicio de sesión rechazado: ${motivo}`);
+    this.motivo = motivo;
+  }
+}
+
+const MOTIVOS_RECHAZO = {
+  'Account is not fully set up': 'cambio_requerido',
+  'Account disabled': 'deshabilitado',
+};
+
+/**
+ * { access_token, refresh_token, expires_in }, o null si las credenciales no son
+ * válidas. Lanza LoginRechazado si la cuenta no puede entrar por su estado.
+ */
 async function login(email, password) {
   const res = await oidcPost('token', { grant_type: 'password', username: email, password, scope: 'openid' });
   if (res.ok) return res.json();
-  if (res.status === 400 || res.status === 401) return null;
+  if (res.status === 400 || res.status === 401) {
+    const { error_description: detalle } = await res.json().catch(() => ({}));
+    if (MOTIVOS_RECHAZO[detalle]) throw new LoginRechazado(MOTIVOS_RECHAZO[detalle]);
+    return null;
+  }
   throw new Error(`Keycloak respondió ${res.status}`);
 }
 
@@ -77,14 +104,27 @@ const POLITICA_CONTRASENA = {
   invalidPasswordHistoryMessage: 'La contraseña no puede ser una de las usadas recientemente',
 };
 
-/** Crea un usuario habilitado con contraseña definitiva. Devuelve su id (sub). */
-async function crearUsuario({ email, password, nombres, apellidos }) {
+/** Error con el mensaje en español si el cuerpo es un rechazo de la política, o null. */
+function errorPolitica(cuerpo) {
+  const politica = POLITICA_CONTRASENA[(cuerpo.match(/"error":"(invalidPassword\w+)"/) || [])[1]];
+  if (!politica) return null;
+  const err = new Error(politica);
+  err.status = 400;
+  err.politica = true;
+  return err;
+}
+
+/**
+ * Crea un usuario habilitado. Devuelve su id (sub).
+ * temporal = true: Keycloak exige cambiar la contraseña en el primer ingreso.
+ */
+async function crearUsuario({ email, password, nombres, apellidos, temporal = false }) {
   const res = await adminFetch('/users', {
     method: 'POST',
     body: JSON.stringify({
       username: email, email, firstName: nombres, lastName: apellidos,
       enabled: true, emailVerified: true,
-      credentials: [{ type: 'password', value: password, temporary: false }],
+      credentials: [{ type: 'password', value: password, temporary: temporal }],
     }),
   });
   if (res.status === 409) {
@@ -94,16 +134,42 @@ async function crearUsuario({ email, password, nombres, apellidos }) {
   }
   if (!res.ok) {
     const cuerpo = await res.text();
-    const politica = POLITICA_CONTRASENA[(cuerpo.match(/"error":"(invalidPassword\w+)"/) || [])[1]];
-    if (politica) {
-      const err = new Error(politica);
-      err.status = 400;
-      err.politica = true;
-      throw err;
-    }
-    throw new Error(`Keycloak no creó el usuario (${res.status}): ${cuerpo}`);
+    throw errorPolitica(cuerpo) || new Error(`Keycloak no creó el usuario (${res.status}): ${cuerpo}`);
   }
   return res.headers.get('location').split('/').pop();
+}
+
+/** Id (sub) del usuario con ese correo, o null. */
+async function buscarIdPorCorreo(email) {
+  const res = await adminFetch(`/users?exact=true&email=${encodeURIComponent(email)}`);
+  if (!res.ok) throw new Error(`Keycloak no respondió la búsqueda (${res.status})`);
+  const users = await res.json();
+  return users[0]?.id || null;
+}
+
+/** Fija una contraseña definitiva (quita la acción UPDATE_PASSWORD pendiente). */
+async function fijarContrasena(id, password) {
+  const res = await adminFetch(`/users/${encodeURIComponent(id)}/reset-password`, {
+    method: 'PUT', body: JSON.stringify({ type: 'password', value: password, temporary: false }),
+  });
+  if (!res.ok) {
+    const cuerpo = await res.text();
+    throw errorPolitica(cuerpo) || new Error(`Keycloak no cambió la contraseña (${res.status}): ${cuerpo}`);
+  }
+}
+
+/**
+ * Habilita o deshabilita el usuario. Al deshabilitarlo cierra también sus
+ * sesiones (los tokens de renovación dejan de servir). Devuelve false si el
+ * usuario no existe en Keycloak.
+ */
+async function habilitarUsuario(id, habilitado) {
+  const ruta = `/users/${encodeURIComponent(id)}`;
+  const res = await adminFetch(ruta, { method: 'PUT', body: JSON.stringify({ enabled: habilitado }) });
+  if (res.status === 404) return false;
+  if (!res.ok) throw new Error(`Keycloak no cambió el estado del usuario (${res.status})`);
+  if (!habilitado) await adminFetch(`${ruta}/logout`, { method: 'POST' });
+  return true;
 }
 
 async function eliminarUsuario(id) {
@@ -122,4 +188,7 @@ async function enviarCorreoReset(email, redirectUri) {
   if (!res.ok) throw new Error(`Keycloak no envió el correo (${res.status}): ${await res.text()}`);
 }
 
-module.exports = { verificarToken, login, refrescar, logout, crearUsuario, eliminarUsuario, enviarCorreoReset };
+module.exports = {
+  verificarToken, login, refrescar, logout, LoginRechazado,
+  crearUsuario, eliminarUsuario, buscarIdPorCorreo, fijarContrasena, habilitarUsuario, enviarCorreoReset,
+};

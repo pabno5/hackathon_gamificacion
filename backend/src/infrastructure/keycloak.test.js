@@ -74,3 +74,30 @@ test('crearUsuario traduce el rechazo de la política de contraseñas', async ()
     server.close();
   }
 });
+
+test('login distingue la contraseña temporal y la cuenta deshabilitada', async () => {
+  const respuestas = {
+    temporal: [400, { error: 'invalid_grant', error_description: 'Account is not fully set up' }],
+    deshabilitada: [400, { error: 'invalid_grant', error_description: 'Account disabled' }],
+    errada: [401, { error: 'invalid_grant', error_description: 'Invalid user credentials' }],
+  };
+  const server = http.createServer((req, res) => {
+    let cuerpo = '';
+    req.on('data', (d) => { cuerpo += d; }).on('end', () => {
+      const [status, json] = respuestas[new URLSearchParams(cuerpo).get('username')];
+      res.statusCode = status;
+      res.end(JSON.stringify(json));
+    });
+  });
+  await new Promise((r) => server.listen(0, r));
+  delete require.cache[require.resolve('./keycloak')];
+  process.env.KEYCLOAK_URL = `http://localhost:${server.address().port}`;
+  const { login, LoginRechazado } = require('./keycloak');
+  try {
+    await assert.rejects(login('temporal', 'x'), (e) => e instanceof LoginRechazado && e.motivo === 'cambio_requerido');
+    await assert.rejects(login('deshabilitada', 'x'), (e) => e instanceof LoginRechazado && e.motivo === 'deshabilitado');
+    assert.strictEqual(await login('errada', 'x'), null);
+  } finally {
+    server.close();
+  }
+});

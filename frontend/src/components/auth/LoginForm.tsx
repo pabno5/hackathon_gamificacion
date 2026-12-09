@@ -5,7 +5,7 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Button } from "../ui/button";
 import logoImage from "../../assets/logo.png";
-import { login } from "../../service/user.service";
+import { login, cambiarPasswordInicial } from "../../service/user.service";
 import { authAPI } from "../../service/api";
 import { useAuth } from "../../lib/authContext";
 
@@ -25,9 +25,47 @@ export default function LoginForm() {
   const [enviando, setEnviando] = useState(false);
   const [modoReset, setModoReset] = useState(false);
   const [enviandoReset, setEnviandoReset] = useState(false);
+  // Primer ingreso con contraseña inicial (temporal): se pide la nueva.
+  const [modoCambio, setModoCambio] = useState(false);
+  const [nueva, setNueva] = useState("");
+  const [confirmacion, setConfirmacion] = useState("");
 
   // Sesión ya activa → directo al portal
   if (!loading && rol) return <Navigate to="/portal" replace />;
+
+  const handleCambio = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (nueva.length < 8) {
+      toast.error("La contraseña nueva debe tener al menos 8 caracteres.");
+      return;
+    }
+    if (nueva !== confirmacion) {
+      toast.error("Las contraseñas no coinciden.");
+      return;
+    }
+    if (nueva.toLowerCase() === correo.toLowerCase()) {
+      toast.error("La contraseña no puede ser igual al correo.");
+      return;
+    }
+    setEnviando(true);
+    try {
+      await cambiarPasswordInicial(correo, contrasena, nueva);
+      toast.success("Contraseña actualizada.");
+      await refresh();
+      navigate("/portal");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo cambiar la contraseña.");
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const cancelarCambio = () => {
+    setModoCambio(false);
+    setContrasena("");
+    setNueva("");
+    setConfirmacion("");
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,6 +75,10 @@ export default function LoginForm() {
       if (auth === true) {
         await refresh();
         navigate("/portal");
+        return;
+      }
+      if (auth === "cambioRequerido") {
+        setModoCambio(true);
         return;
       }
       if (auth === "desactivado") {
@@ -111,7 +153,56 @@ export default function LoginForm() {
           </div>
 
           {/* Form */}
-          {modoReset ? (
+          {modoCambio ? (
+            <form onSubmit={handleCambio} className="space-y-6">
+              <p className="text-sm text-gray-600 text-center">
+                Es tu primer ingreso. Crea una contraseña nueva para tu cuenta
+                (mínimo 8 caracteres y distinta del correo).
+              </p>
+              <div className="space-y-2">
+                <Label htmlFor="nueva" className="text-gray-700">Contraseña nueva</Label>
+                <Input
+                  id="nueva"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Escribe la contraseña nueva"
+                  className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl"
+                  value={nueva}
+                  onChange={(e) => setNueva(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="confirmacion" className="text-gray-700">Confirma la contraseña</Label>
+                <Input
+                  id="confirmacion"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Repite la contraseña nueva"
+                  className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl"
+                  value={confirmacion}
+                  onChange={(e) => setConfirmacion(e.target.value)}
+                  required
+                />
+              </div>
+
+              <Button
+                type="submit"
+                disabled={enviando}
+                className="w-full h-12 bg-gradient-to-r from-[#01EDDF] to-[#03D4D9] hover:from-[#03D4D9] hover:to-[#01EDDF] text-white rounded-xl transition-all duration-300 shadow-lg hover:shadow-xl disabled:opacity-60"
+              >
+                {enviando ? "Guardando..." : "Guardar y entrar"}
+              </Button>
+
+              <button
+                type="button"
+                onClick={cancelarCambio}
+                className="w-full text-sm text-[#03D4D9] hover:text-[#01EDDF] transition-colors"
+              >
+                Volver al inicio de sesión
+              </button>
+            </form>
+          ) : modoReset ? (
             <form onSubmit={handleReset} className="space-y-6">
               <p className="text-sm text-gray-600 text-center">
                 Ingresa tu correo y te enviaremos un enlace para restablecer tu contraseña.

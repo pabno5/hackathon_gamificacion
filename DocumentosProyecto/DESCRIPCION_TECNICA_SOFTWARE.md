@@ -107,7 +107,9 @@ Patrón de cada módulo: **repositorio** (consultas SQL) → **servicio** (regla
 | `refrescar` | Renueva el token de acceso con el token de renovación |
 | `logout` | Cierra la sesión en Keycloak e invalida el token de renovación |
 | `verificarToken` | Verifica firma, expiración y emisor con las llaves públicas de Keycloak, y que el token sea del cliente del portal |
-| `crearUsuario`, `eliminarUsuario` | Altas y bajas de usuarios con la cuenta de servicio de administración |
+| `crearUsuario`, `eliminarUsuario` | Altas y bajas de usuarios con la cuenta de servicio de administración. Los empleados se crean con contraseña temporal |
+| `habilitarUsuario` | Habilita o deshabilita el usuario; al deshabilitarlo cierra sus sesiones |
+| `buscarIdPorCorreo`, `fijarContrasena` | Usados en el cambio de la contraseña inicial |
 | `enviarCorreoReset` | Pide a Keycloak que envíe el correo de "actualizar contraseña". El enlace dura una hora y requiere SMTP configurado en el realm |
 
 **Clientes del realm `Cardenas`:**
@@ -247,6 +249,7 @@ Todas las rutas (salvo las indicadas) se montan bajo `/api/v1`. Todas las respue
 | Sistema | `GET /test-connection` | Público | Estado de la base de datos (sin detalles técnicos) |
 | Sistema | `GET /api/v1/calendar/sync-stats` | Administrador | Estadísticas del sincronizador de Google Calendar |
 | auth | `POST /auth/login` | Público (límite estricto) | Inicio de sesión con Keycloak; devuelve los tokens y el perfil |
+| auth | `POST /auth/cambiar-password-inicial` | Público (límite estricto) | Primer ingreso: cambia la contraseña inicial (temporal) y devuelve la sesión. Pide el correo, la contraseña inicial y la nueva |
 | auth | `POST /auth/refresh` | Público (límite estricto) | Renueva el token de acceso |
 | auth | `POST /auth/logout` | Público | Cierra la sesión en Keycloak |
 | auth | `POST /auth/recuperar-password` | Público (límite estricto) | Keycloak envía el correo de cambio de contraseña |
@@ -306,7 +309,9 @@ Se eliminaron todas las rutas de `historias-clinicas`.
 
 - **Inicio de sesión:** el portal envía correo y contraseña al backend, que los presenta a Keycloak con el flujo *password grant* del cliente `cardenas-app`. El backend devuelve los tokens y el perfil del empleado.
 - **Verificación:** cada petición a la API verifica el token localmente con las llaves públicas de Keycloak (sin consultar a Keycloak cada vez) y comprueba que el empleado exista y esté activo.
-- **Alta de empleados:** el backend crea el usuario en Keycloak con la contraseña que define el administrador (no temporal) y luego el registro en la base de datos. Si el registro falla, borra el usuario de Keycloak.
+- **Alta de empleados:** el backend crea el usuario en Keycloak con la contraseña que define el administrador, marcada como temporal, y luego el registro en la base de datos. Si el registro falla, borra el usuario de Keycloak.
+- **Primer ingreso:** con la contraseña temporal, Keycloak rechaza el inicio de sesión ("cuenta sin terminar de configurar") y la API responde 403 `CAMBIO_CONTRASENA_REQUERIDO`. El portal pide la contraseña nueva y llama a `POST /auth/cambiar-password-inicial`. Keycloak solo da esa respuesta si la contraseña inicial es correcta, así que la API la usa como comprobación antes de fijar la nueva.
+- **Desactivación:** la API marca al empleado como inactivo, deshabilita su usuario en Keycloak y cierra sus sesiones. Si Keycloak falla, revierte el cambio en la base.
 - **Recuperación de contraseña:** Keycloak envía el correo y aloja la página de cambio. Requiere SMTP en el realm.
 
 ### 7.2 Google Calendar
@@ -340,8 +345,8 @@ La API reenvía al chatbot la subida y eliminación de PDF, con el secreto inter
 |---|---|---|
 | Inicio, renovación y cierre de sesión | Hecho | — |
 | Verificación de tokens en la API | Hecho | — |
-| Alta de empleados en Keycloak | Hecho | Decidir si el administrador sigue definiendo la contraseña o si Keycloak envía un correo para que el empleado la defina |
-| Desactivación de empleados | Parcial | La API bloquea al empleado desactivado, pero su usuario sigue habilitado en Keycloak. Conviene deshabilitarlo también allí |
+| Alta de empleados en Keycloak | Hecho | La contraseña inicial es temporal y el empleado la cambia en su primer ingreso |
+| Desactivación de empleados | Hecho | La API bloquea al empleado y deshabilita su usuario en Keycloak, con cierre de sesiones |
 | Recuperación de contraseña | Hecho | Probada con Gmail (contraseña de aplicación) en el entorno de pruebas; configurar el mismo SMTP en el realm del servidor |
 | Script del administrador inicial | Hecho | — |
 | Dependencia de Supabase en el backend | Retirada | — |
@@ -368,7 +373,7 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 | Control | Implementación |
 |---|---|
 | Transporte | HTTPS en el servidor (proxy inverso); cabeceras de seguridad con helmet |
-| Autenticación | Tokens de Keycloak verificados localmente en cada petición (firma, expiración, emisor y cliente); cuentas desactivadas bloqueadas en la API. En producción: contraseñas de mínimo 8 caracteres y distintas del correo, y bloqueo temporal tras 5 intentos fallidos. Sin autenticación en dos pasos todavía |
+| Autenticación | Tokens de Keycloak verificados localmente en cada petición (firma, expiración, emisor y cliente); cuentas desactivadas bloqueadas en la API. En producción: contraseñas de mínimo 8 caracteres y distintas del correo, y bloqueo temporal tras 5 intentos fallidos. Contraseña inicial temporal. Desactivar a un empleado lo deshabilita también en Keycloak (que revela "cuenta deshabilitada" aunque la contraseña sea incorrecta; aceptado). Sin autenticación en dos pasos todavía |
 | Autorización | Middleware de roles en cada ruta; el rol se toma del registro de empleado, no del cliente |
 | Límites | 300 peticiones por 15 minutos por IP en la API; 10 intentos fallidos de ingreso, renovación o recuperación por 15 minutos |
 | Entrada de datos | Validación con zod en cada ruta; límite de 1 MB en el cuerpo de las peticiones |
@@ -444,7 +449,6 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 | **Alta** | `keycloak/realm-cardenas.json` incluye el secreto de ejemplo `cambia-este-secreto` para `cardenas-admin` | Generar un secreto nuevo en cada instalación; no reutilizar el del repositorio |
 | Alta | El inicio de sesión usa el flujo *password grant*: la contraseña pasa por el backend. Keycloak recomienda el flujo de código con PKCE | Evaluar el cambio al flujo estándar antes de producción |
 | Media | Los tokens de acceso y de renovación se guardan en `localStorage`; un fallo de tipo XSS podría robarlos | Mantener la protección contra XSS; evaluar el flujo estándar de Keycloak |
-| Media | Un empleado desactivado sigue habilitado en Keycloak | Deshabilitarlo también en Keycloak |
 | Alta | Dependencias del frontend con versión `*` (`clsx`, `motion`, `tailwind-merge`) | Fijar versiones exactas |
 
 ### 12.2 Funcional
@@ -461,7 +465,7 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 
 | Hallazgo | Acción |
 |---|---|
-| Pruebas: 10 archivos con 49 pruebas unitarias en el backend, todas pasan. No hay pruebas automáticas de integración ni del frontend. El 8 de diciembre se hizo un recorrido manual de punta a punta con Keycloak local (inicio de sesión por rol, registro de pacientes, agendamiento, cancelación y desactivación de empleados) | Automatizar ese recorrido como pruebas de integración con un Keycloak de prueba |
+| Pruebas: 12 archivos con 60 pruebas unitarias en el backend, todas pasan. No hay pruebas automáticas de integración ni del frontend. El 8 de diciembre se hizo un recorrido manual de punta a punta con Keycloak local (inicio de sesión por rol, registro de pacientes, agendamiento, cancelación y desactivación de empleados) | Automatizar ese recorrido como pruebas de integración con un Keycloak de prueba |
 | `backend/README.md` describe Firebase | Reescribir |
 | Frontend: un único paquete de 1,2 MB e imágenes de portada de 1,3 a 1,6 MB | Dividir el código y optimizar las imágenes |
 | Sin pruebas de carga | Antes de la entrega (requerimiento NF-12) |

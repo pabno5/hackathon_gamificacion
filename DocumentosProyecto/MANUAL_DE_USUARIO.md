@@ -48,7 +48,17 @@ Mensajes posibles:
 | "Demasiados intentos de login. Espera unos minutos." | Hubo varios intentos fallidos seguidos | Espere unos minutos y vuelva a intentar |
 | "No se pudo conectar con el servidor" | El portal no logra comunicarse con el sistema | Revise su conexión a internet; si persiste, avise al administrador |
 
-### 2.1 Recuperar la contraseña
+### 2.1 Primer ingreso
+
+La contraseña que le entrega el administrador es **temporal**. La primera vez que ingrese con ella, el portal le pide crear una propia:
+
+1. Escriba su correo y la contraseña temporal, y presione **Acceder**.
+2. Aparece el mensaje "Es tu primer ingreso". Escriba la **contraseña nueva** (mínimo 8 caracteres y distinta del correo) y repítala en **Confirma la contraseña**.
+3. Presione **Guardar y entrar**. Entra al portal.
+
+Desde ese momento la contraseña temporal deja de funcionar: use siempre la nueva. Si presiona **Volver al inicio de sesión** sin guardar, la próxima vez el portal se la vuelve a pedir.
+
+### 2.2 Recuperar la contraseña
 
 1. En la pantalla de ingreso, seleccione **¿Olvidaste tu contraseña?**
 2. Escriba su correo y presione **Enviar enlace**.
@@ -58,7 +68,7 @@ Mensajes posibles:
 
 El enlace vence en una hora. Si vence, repita el proceso.
 
-### 2.2 Sesión y cierre de sesión
+### 2.3 Sesión y cierre de sesión
 
 - La sesión se renueva sola mientras usa el portal. Si deja de usarlo por mucho tiempo, el sistema le pedirá ingresar de nuevo.
 - Para salir, presione **Cerrar sesión** en el encabezado del portal.
@@ -248,8 +258,8 @@ El menú **Administración** tiene siete pestañas.
 
 ### 10.1 Empleados
 
-- **Crear empleado:** escriba tipo y número de documento, nombres, apellidos, correo, una contraseña inicial (mínimo 8 caracteres y distinta del correo), el rol y, opcionalmente, el teléfono. Comunique la contraseña al empleado por un canal seguro. Por ahora el sistema no obliga a cambiarla en el primer ingreso; recomiéndele cambiarla con la opción **¿Olvidaste tu contraseña?**
-- **Desactivar y reactivar:** un empleado desactivado no puede usar el portal. Usted no puede desactivar su propia cuenta.
+- **Crear empleado:** escriba tipo y número de documento, nombres, apellidos, correo, una contraseña inicial (mínimo 8 caracteres y distinta del correo), el rol y, opcionalmente, el teléfono. Comunique la contraseña al empleado por un canal seguro. Es temporal: el portal le pedirá cambiarla por una propia en su primer ingreso (sección 2.1), y después usted ya no la conoce.
+- **Desactivar y reactivar:** un empleado desactivado no puede usar el portal, y si tenía una sesión abierta se cierra. Usted no puede desactivar su propia cuenta.
 - **Reiniciar el recorrido:** vuelve a activar la guía de bienvenida para ese empleado.
 
 Los roles disponibles son **recepcionista**, **médico** y **administrador**.

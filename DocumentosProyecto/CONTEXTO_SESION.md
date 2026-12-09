@@ -120,8 +120,8 @@ Detalle completo en `FASE1_INFORME_ESTADO.md`.
 | N4 | La base de desarrollo no tiene aplicadas las 3 migraciones del 7 de diciembre (el esquema portable sí las incluye) |
 | A2 | El formulario de registro pide EPS, especialidad, sede y contacto de emergencia, pero no los guarda |
 | A3 | Keycloak sin MFA. **Parcial**: el realm de producción ya tiene política de contraseñas y bloqueo por intentos (8 dic) |
-| A4 | La contraseña inicial del empleado no es temporal |
-| A5 | Desactivar a un empleado no lo deshabilita en Keycloak |
+| A4 | ~~La contraseña inicial no es temporal~~ **Resuelto** (9 dic): se cambia en el primer ingreso |
+| A5 | ~~Desactivar no deshabilita en Keycloak~~ **Resuelto** (9 dic) |
 | A6 | ~~Búsqueda ambigua por número~~ **Descartado**: el documento es único por número (decisión del 8 dic); se corrigió el esquema |
 
 ---

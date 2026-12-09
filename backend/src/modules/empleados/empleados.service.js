@@ -45,6 +45,9 @@ class EmpleadosService {
     try {
       auth_uid = await keycloak.crearUsuario({
         email: datos.correo, password: datos.password, nombres: datos.nombres, apellidos: datos.apellidos,
+        // Contraseña inicial temporal: el empleado la cambia al primer ingreso
+        // (POST /auth/cambiar-password-inicial). Así el administrador no la conoce después.
+        temporal: true,
       });
     } catch (e) {
       if (e.status === 409) throw new ConflictError('El correo ya está registrado en Keycloak');
@@ -85,14 +88,33 @@ class EmpleadosService {
     if (String(idEmpleado) === String(actorId)) {
       throw new ValidationError('No puedes desactivar tu propia cuenta');
     }
-    const ok = await this.repo.setActivo(idEmpleado, false, actorId);
-    if (!ok) throw new NotFoundError('Empleado');
+    await this.cambiarEstado(idEmpleado, false, actorId);
     this.events?.emit('empleado.desactivado', { idEmpleado });
   }
 
   async reactivar(idEmpleado, actorId) {
-    const ok = await this.repo.setActivo(idEmpleado, true, actorId);
+    await this.cambiarEstado(idEmpleado, true, actorId);
+  }
+
+  /**
+   * Activa o desactiva al empleado en la base y en Keycloak (Documento técnico
+   * §4.3): desactivado, Keycloak no le emite tokens y sus sesiones se cierran.
+   * Si Keycloak falla, se revierte el cambio en la base para no dejarlos
+   * distintos. Un usuario que no existe en Keycloak no impide el cambio.
+   */
+  async cambiarEstado(idEmpleado, activo, actorId) {
+    const empleado = await this.repo.findById(idEmpleado);
+    if (!empleado) throw new NotFoundError('Empleado');
+    const ok = await this.repo.setActivo(idEmpleado, activo, actorId);
     if (!ok) throw new NotFoundError('Empleado');
+    if (!empleado.auth_uid) return;
+    try {
+      const existe = await keycloak.habilitarUsuario(empleado.auth_uid, activo);
+      if (!existe) console.warn(`[empleados] ${idEmpleado}: su usuario no existe en Keycloak`);
+    } catch (e) {
+      await this.repo.setActivo(idEmpleado, !activo, actorId).catch(() => {});
+      throw new AppError(`No se pudo ${activo ? 'habilitar' : 'deshabilitar'} el usuario en Keycloak`, 502, 'KEYCLOAK_ERROR');
+    }
   }
 
   async reiniciarTour(idEmpleado, activadoPor, motivo) {
