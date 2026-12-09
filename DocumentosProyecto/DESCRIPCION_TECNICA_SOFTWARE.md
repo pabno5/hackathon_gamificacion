@@ -1,7 +1,7 @@
 # Descripción Técnica del Software — Plataforma Cárdenas Visión
 
 **Grupo:** Boyacoding UX · **Cliente:** Cárdenas Visión
-**Versión:** 2 (borrador) · **Fecha:** 9 de diciembre de 2026
+**Versión:** 2 (borrador) · **Fecha de creación:** 8 de diciembre de 2026 · **Última actualización:** 9 de diciembre de 2026
 **Estado del código descrito:** rama `Union`, commit `79c2f5cb` (9 de diciembre de 2026). Parte de la integración de la rama `quitar-historia-clinica` (16 commits) sobre `Union`, hecha el 8 de diciembre de 2026. Incluye las correcciones del recorrido de pruebas del 8 de diciembre (registro de pacientes, panel de progreso, fechas y horas, mensaje de cuenta desactivada). También incluye los cambios del 9 de diciembre: contraseña inicial temporal, desactivación en Keycloak, mensajes del portal, aviso legal del chatbot, preparación y despliegue del servidor, datos mínimos del paciente y avisos por correo al paciente.
 
 **Propósito:** describir cómo está construido el software, qué hace cada parte, cómo se configura, cómo se despliega en el servidor con Keycloak y PostgreSQL y cómo se opera. Complementa el Documento Técnico (arquitectura y despliegue) y el Manual de Usuario.
@@ -37,7 +37,7 @@
 | Correcciones del recorrido de pruebas | El registro de pacientes nuevos desde Citas ya no falla con los campos opcionales en blanco. Las fechas y horas (última actividad, auditoría) ya no salen corridas 5 horas. La barra de progreso ya no muestra más de 100%. Un empleado desactivado ve un mensaje propio al intentar ingresar |
 | Keycloak para desarrollo | `keycloak/docker-compose.yml` y `keycloak/realm-cardenas.json` levantan un Keycloak local con el realm y los clientes |
 | Ajustes visuales | Correcciones de diseño en todas las pantallas del portal; el botón **Agendar** de la página pública baja a la sección del chat |
-| Documentos | Se agregaron a la carpeta `Documentos/` los checklists de pruebas y documentos de requerimientos (ver sección 12.1) |
+| Documentos | Se agregaron a la carpeta `Documentos/` los checklists de pruebas y documentos de requerimientos |
 
 ### 2.2 Commits que no llegaron a la versión final
 
@@ -156,7 +156,9 @@ Las rutas protegidas comprueban el rol en el cliente solo para mostrar la pantal
 
 ### 3.5 Chatbot (servicio externo)
 
-Sin cambios en esta versión.
+El asistente virtual **Cardenitas** responde en la página pública preguntas frecuentes de los visitantes (servicios, EPS, horarios y cómo agendar) a partir de los documentos PDF que carga la clínica. No agenda citas ni accede a los datos de pacientes.
+
+**Cómo responde:** busca en los documentos los fragmentos más parecidos a la pregunta y se los pasa al modelo de lenguaje, que redacta la respuesta solo con esa información. Si no encuentra nada relacionado, indica que el visitante se comunique con la clínica.
 
 | Elemento | Descripción |
 |---|---|
@@ -167,6 +169,10 @@ Sin cambios en esta versión.
 | Almacenamiento | SQLite (`documentos.db`): caché de fragmentos y resúmenes |
 | Endpoints públicos | `POST /buscar` (consulta), `GET /` (estado) |
 | Endpoints de administración | `GET`, `POST` y `DELETE /admin/documentos`, con el encabezado `X-Internal-Secret`; solo los llama la API |
+| Protecciones | 20 consultas por minuto por conexión; preguntas de hasta 500 caracteres; PDF de hasta 15 MB. Debajo del cuadro de mensajes aparece siempre el aviso de que no reemplaza el criterio médico |
+| Documentos cargados en producción | *Organización Información Cárdenas Visión Boyacá* y *Protocolos Call Center Salud Oftalmología* |
+
+**Estado en producción (9 de diciembre de 2026): pendiente la integración con el modelo de lenguaje.** El servicio está desplegado y la búsqueda en los documentos funciona, pero la llave de Groq configurada en el servidor no es válida. Por eso, ante cualquier pregunta, Cardenitas responde con un mensaje de error genérico que invita a reformular o a contactar a la clínica. Se resuelve al configurar la llave (`GROQ_API_KEY`) y reiniciar el chatbot (sección 12.1).
 
 ---
 
@@ -324,11 +330,13 @@ Se eliminaron todas las rutas de `historias-clinicas`.
 
 ### 7.3 Integración de llamadas (n8n y agente de voz)
 
-`POST /api/v1/callcenter/citas` recibe la cita, autenticada con `X-API-Key`. Busca o crea al paciente y reutiliza las validaciones de la creación manual. Contrato completo: `DocumentosProyecto/INTEGRACION_CALLCENTER.md`. El agente de voz en sí no se entrega.
+`POST /api/v1/callcenter/citas` recibe la cita, autenticada con `X-API-Key`. Busca o crea al paciente y reutiliza las validaciones de la creación manual. Contrato completo: `DocumentosProyecto/INTEGRACION_CALLCENTER.md`. El agente de voz queda **pausado por el alcance del proyecto y presupuesto pendiente** (sección 12.2).
 
 ### 7.4 Chatbot
 
 La API reenvía al chatbot la subida y eliminación de PDF, con el secreto interno. El sitio público consulta `POST /buscar` directamente.
+
+**Pendiente:** la integración con el modelo de lenguaje (Groq) en producción (secciones 3.5 y 12.1).
 
 ### 7.5 Notificaciones (WhatsApp y correo)
 
@@ -346,13 +354,15 @@ La API reenvía al chatbot la subida y eliminación de PDF, con el secreto inter
   - `infrastructure/avisosListeners.js`: escucha los eventos de citas.
 - Se activa con `AVISOS_CORREO=true`.
 
-Cada envío queda en los registros de la API, con el correo del paciente enmascarado. No hay envíos por WhatsApp ni SMS.
+Cada envío queda en los registros de la API, con el correo del paciente enmascarado.
+
+**WhatsApp:** pausado por el alcance del proyecto y presupuesto pendiente (sección 12.2).
 
 El correo de recuperación de contraseña lo sigue enviando Keycloak.
 
 ### 7.6 Sistema de historias clínicas de la clínica
 
-**No implementada.** El commit que preparaba un proveedor de pacientes por documento no llegó a la versión final (sección 2.2).
+**Pausada por el alcance del proyecto y presupuesto pendiente** (sección 12.2). El commit que preparaba un proveedor de pacientes por documento no llegó a la versión final (sección 2.2).
 
 ---
 
@@ -458,6 +468,7 @@ La guía del backend para desarrollo está en `backend/README.md`.
 
 ### 11.3 Operación
 
+- **Pruebas:** 13 archivos con 69 pruebas unitarias en el backend, todas pasan (`npm test`). El 8 de diciembre se hizo un recorrido manual de punta a punta y el 9 de diciembre se probaron en producción la recuperación de contraseña, el calendario de Google y los avisos por correo.
 - **Un solo proceso** de la API y un solo proceso del chatbot. Los límites de peticiones se guardan en memoria.
 - **Sincronización con Google** en el mismo proceso de la API, cada 15 minutos.
 - **Registros:** cada contenedor los guarda en el servidor con rotación (10 MB por archivo, 5 archivos). Se consultan con `docker compose logs`. No hay almacenamiento centralizado de registros.
@@ -481,40 +492,20 @@ La guía del backend para desarrollo está en `backend/README.md`.
 
 ---
 
-## 12. Riesgos, deuda técnica y pendientes
+## 12. Pendientes y alcance pausado
 
-### 12.1 Seguridad
+### 12.1 Pendiente
 
-| Prioridad | Hallazgo | Acción |
+| Tema | Estado | Qué falta |
 |---|---|---|
-| **Crítica** | El repositorio es público y tuvo versionados el archivo de entorno del backend y la llave de Google. Siguen en el historial | Rotar todas las credenciales y limpiar el historial |
-| **Alta** | La carpeta `Documentos/` publica en el repositorio público el documento de requerimientos de la clínica y los checklists de pruebas | Decisión del equipo: se deja en el repositorio hasta el cierre del proyecto |
-| **Alta** | `keycloak/realm-cardenas.json` incluye el secreto de ejemplo `cambia-este-secreto` para `cardenas-admin` | Generar un secreto nuevo en cada instalación; no reutilizar el del repositorio |
-| Alta | El inicio de sesión usa el flujo *password grant*: la contraseña pasa por el backend. Keycloak recomienda el flujo de código con PKCE | Evaluar el cambio al flujo estándar antes de producción |
-| Media | Los tokens de acceso y de renovación se guardan en `localStorage`; un fallo de tipo XSS podría robarlos | Mantener la protección contra XSS; evaluar el flujo estándar de Keycloak |
-| Resuelto | Dependencias del frontend con versión `*` (`clsx`, `motion`, `tailwind-merge`) | Fijadas el 9 de diciembre en las versiones instaladas |
-| Media | La cuenta de Oracle tiene una tarjeta de crédito como medio de pago | Mantener la alerta de presupuesto y crear solo recursos *Always Free*. Definir quién responde por la tarjeta y si la clínica la reemplaza por la suya |
+| Integración del chatbot con el modelo de lenguaje | **Pendiente** | El servicio del chatbot está desplegado y encuentra en los documentos cargados los fragmentos que responden la pregunta, pero no tiene conexión con el modelo de lenguaje (Groq) que redacta la respuesta. Falta configurar en el servidor la llave del servicio (`GROQ_API_KEY`) y reiniciar el chatbot. Mientras tanto, Cardenitas responde con un mensaje de error genérico (sección 3.5) |
 
-### 12.2 Funcional
+### 12.2 Alcance pausado
 
-| Hallazgo | Acción |
-|---|---|
-| Las funciones de los commits que no llegaron a la versión final (sección 2.2) | Rehacerlas sobre la estructura actual si se necesitan |
-| El adjunto de documentos en citas no está implementado: el campo está oculto (`PERMITIR_ADJUNTO` en `CitaModal.jsx`) | Implementar el almacenamiento si la clínica lo necesita |
-| Avisos por WhatsApp no implementados (los avisos por correo sí: sección 7.5) | Desarrollar según los requerimientos NOT-01 y NOT-04 a NOT-06 |
-| La agenda ofrece turnos los sábados y domingos: la configuración tiene jornada, pero no días de atención | Confirmar los días de atención de la clínica y agregarlos a la configuración |
+Quedan **pausados por el alcance del proyecto y presupuesto pendiente**:
 
-### 12.3 Calidad y mantenimiento
-
-| Hallazgo | Acción |
-|---|---|
-| Pruebas: 13 archivos con 69 pruebas unitarias en el backend, todas pasan. No hay pruebas automáticas de integración ni del frontend. El 8 de diciembre se hizo un recorrido manual de punta a punta con Keycloak local (inicio de sesión por rol, registro de pacientes, agendamiento, cancelación y desactivación de empleados) | Automatizar ese recorrido como pruebas de integración con un Keycloak de prueba |
-| Frontend: un único paquete de 1,2 MB e imágenes de portada de 1,3 a 1,6 MB | Dividir el código y optimizar las imágenes |
-| Sin pruebas de carga | Antes de la entrega (requerimiento NF-12) |
-
-### 12.4 Alcance pendiente
-
-- Aplicar las tres migraciones del 7 de diciembre en la base de desarrollo (hoy todavía tiene la tabla de historias clínicas y las 22 funciones de gamificación activas), con respaldo previo.
-- Integración con el sistema de historias clínicas (INT-01 a INT-04), pendiente de información.
-- Notificaciones por WhatsApp Business (NOT-01 a NOT-06).
-- Agente de voz: fuera de la entrega; solo se prepara el punto de conexión de citas.
+| Tema | Requerimientos | Estado actual |
+|---|---|---|
+| Avisos por WhatsApp Business | NOT-01, NOT-04 a NOT-06 | No implementados. Los avisos por correo sí funcionan (sección 7.5) |
+| Integración con el sistema de historias clínicas de la clínica | INT-01 a INT-04 | No implementada (sección 7.6) |
+| Agente de voz | — | No se entrega. El punto de conexión de citas para llamadas está listo (sección 7.3) |

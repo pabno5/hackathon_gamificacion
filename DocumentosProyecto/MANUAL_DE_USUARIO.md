@@ -1,13 +1,15 @@
 # Manual de Usuario — Portal de Cárdenas Visión
 
 **Grupo:** Boyacoding UX · **Cliente:** Cárdenas Visión
-**Versión:** 2 (borrador) · **Fecha:** 9 de diciembre de 2026
+**Versión:** 2 (borrador) · **Fecha de creación:** 8 de diciembre de 2026 · **Última actualización:** 9 de diciembre de 2026
 
-> **Estado de este manual.** Describe el software de la versión en desarrollo más reciente (rama `Union`, commit `6178cb8f`, con las correcciones del recorrido de pruebas del 8 de diciembre). Frente a la versión 1 de este manual cambia lo siguiente:
+> **Estado de este manual.** Describe el portal publicado el 9 de diciembre de 2026 en `https://cardenasvision.duckdns.org`. Frente a la versión 1 de este manual cambia lo siguiente:
 > - El inicio de sesión y la recuperación de contraseña ahora los gestiona **Keycloak**.
 > - El módulo de **historia clínica** se eliminó: la clínica guarda esa información en su propio sistema.
 > - El **médico** ahora puede agendar, cambiar y cancelar citas.
 > - Agendar una cita se hace eligiendo entre los horarios realmente disponibles.
+> - El registro de un paciente nuevo pide solo los datos necesarios para agendar y avisarle.
+> - El paciente con correo recibe un aviso cuando su cita se agenda, cambia o se cancela.
 
 ---
 
@@ -248,6 +250,9 @@ Los visitantes de la página pública pueden preguntar al asistente virtual, **C
 - Si no tiene información sobre la pregunta, indica que el visitante debe comunicarse directamente con la clínica.
 - Como apoyo administrativo, **no reemplaza el criterio médico**. Este aviso aparece siempre debajo del cuadro de mensajes.
 - Cada conexión puede hacer hasta **20 consultas por minuto**. Si supera el límite, el asistente le pide esperar un momento.
+- No agenda citas ni consulta datos de pacientes.
+
+> **Pendiente: integración con el modelo de lenguaje.** El asistente ya está publicado y tiene cargados los documentos de la clínica, pero todavía no está conectado al servicio que redacta las respuestas. Mientras se completa esa integración, Cardenitas responde a todas las preguntas con un mensaje de error que invita a reformular la pregunta o a comunicarse con la clínica.
 
 ### 9.1 Actualizar los documentos del chatbot (administrador)
 
@@ -327,6 +332,9 @@ En el sistema propio de la clínica. El portal ya no maneja historias clínicas.
 
 **El chatbot responde que no tiene información.**
 Esa pregunta no está en los documentos cargados. Pida al administrador que agregue el documento correspondiente.
+
+**El chatbot responde "Error al procesar la consulta" a todo.**
+Falta la integración con el modelo de lenguaje (sección 9). No es un problema de los documentos ni de la pregunta.
 
 ---
 
