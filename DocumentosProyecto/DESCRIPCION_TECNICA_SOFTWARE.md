@@ -18,7 +18,7 @@
 | Base de datos | PostgreSQL |
 | Autenticación | **Keycloak** (OpenID Connect). Reemplaza a Supabase Auth |
 | Historia clínica | **Eliminada.** La clínica la gestiona en su propio sistema |
-| Despliegue previsto | Servidor propio de la clínica (plataforma, Keycloak y base de datos) y servicio externo (chatbot) |
+| Despliegue previsto | VPS en Oracle Cloud administrado por el equipo: plataforma, Keycloak, base de datos y chatbot en contenedores detrás de Caddy (HTTPS), en un solo dominio. Ver `despliegue/README.md` |
 
 ---
 
@@ -64,7 +64,7 @@ Estas funciones deben rehacerse sobre la estructura actual si se quieren conserv
 | `frontend/` | Sitio público y portal del personal (React + TypeScript + Vite) |
 | `chatbot/` | Servicio del asistente virtual (Python + FastAPI) |
 | `keycloak/` | Configuración de Keycloak para desarrollo |
-| `despliegue/` | Producción: `docker-compose.yml` con PostgreSQL, Keycloak y Caddy, el realm de producción, el script que crea las dos bases y la guía `README.md` |
+| `despliegue/` | Producción: `docker-compose.yml` con PostgreSQL, Keycloak, la API, el chatbot y Caddy con el frontend; los Dockerfile, el realm de producción, el script que crea las dos bases y la guía `README.md` |
 | `Documentos/` | Checklists de pruebas y documentos de requerimientos (versionados en el repositorio) |
 | `DocumentosProyecto/` | Documentación del proyecto |
 
@@ -350,6 +350,8 @@ La API reenvía al chatbot la subida y eliminación de PDF, con el secreto inter
 | Actualización del panel de progreso | Hecho | Consulta periódica a la API cada 30 segundos; se retiró Supabase del frontend |
 | Fechas y horas | Hecho | Las columnas de fecha y hora se guardan en UTC sin zona; la API ya las lee como UTC. Requisito: el servidor PostgreSQL debe usar la zona UTC. El esquema nuevo usa columnas con zona (`TIMESTAMPTZ`) |
 | Keycloak en producción | Hecho (probado en local) | Carpeta `despliegue/`: modo `start`, publicado en `https://<dominio>/auth` detrás de Caddy (HTTPS automático), realm con las URLs del dominio, secreto nuevo de `cardenas-admin`, política de contraseñas y bloqueo por intentos. La consola de administración no se publica: se usa por túnel SSH. Falta probar el correo con el dominio real |
+| Contenedores y configuración de producción | Hecho (probado en local) | API, chatbot y frontend en contenedores, en un solo dominio. Pasan las 10 pruebas del recorrido. Falta probarlo en el VPS (fase 3) |
+| Copias de seguridad | Hecho (probado en local) | Copia diaria de las dos bases y de los PDF del chatbot, 7 copias locales y copia externa cifrada (age + rclone). Restauración probada. Falta elegir el destino externo |
 
 ---
 
@@ -399,9 +401,11 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 | `CALLCENTER_API_KEY` | No | Clave de la integración de llamadas. Sin ella, ese endpoint queda cerrado |
 | `CHATBOT_URL`, `CHATBOT_INTERNAL_SECRET` | Sí (para gestionar documentos) | Servicio del chatbot y secreto compartido |
 
-**Chatbot** (`chatbot/.env`): `GROQ_API_KEY`, `LLM_PROVIDER`, `OLLAMA_URL`, `OLLAMA_MODEL`, `CHATBOT_INTERNAL_SECRET`, `CHATBOT_CORS_ORIGINS`, `CHATBOT_RATE_LIMIT_MAX`, `CHATBOT_RATE_LIMIT_WINDOW`, `CHATBOT_TRUST_PROXY`.
+**Chatbot** (`chatbot/.env`): `GROQ_API_KEY`, `LLM_PROVIDER`, `OLLAMA_URL`, `OLLAMA_MODEL`, `CHATBOT_INTERNAL_SECRET`, `CHATBOT_CORS_ORIGINS`, `CHATBOT_RATE_LIMIT_MAX`, `CHATBOT_RATE_LIMIT_WINDOW`, `CHATBOT_TRUST_PROXY`, `CHATBOT_DOCS_FOLDER`, `CHATBOT_DB_PATH`, `CHATBOT_TRUST_PROXY`.
 
-**Frontend** (`frontend/.env`): `VITE_API_URL` y `VITE_CHATBOT_URL`.
+**Frontend** (`frontend/.env`): `VITE_API_URL` y `VITE_CHATBOT_URL`. En producción se compila con `/api` y `/chatbot` (mismo dominio).
+
+**Producción** (`despliegue/.env`, no se versiona): dominio, contraseñas de las bases, administrador y secreto de Keycloak, SMTP, llave de Groq y secreto del chatbot. El `docker-compose` arma con ellas las variables de cada servicio. Ver `despliegue/.env.example`.
 
 ### 11.2 Instalación (resumen)
 
@@ -416,6 +420,7 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 | Dependencias y compilación del frontend | `npm install` y `npx vite build` (`frontend/`) |
 | Dependencias del chatbot | `pip install -r requirements.txt` (`chatbot/`) |
 | Iniciar el chatbot | `uvicorn busqueda_pdf:app --port 8000` (`chatbot/`) |
+| Producción (VPS) | `docker compose up -d --build` en `despliegue/`, y luego `migrate.js` y `create-admin.js` dentro del contenedor de la API. Ver `despliegue/README.md` |
 
 `backend/README.md` sigue describiendo Firebase y debe reescribirse. Esta descripción reemplaza esa guía mientras tanto.
 
@@ -440,7 +445,6 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 | Alta | El inicio de sesión usa el flujo *password grant*: la contraseña pasa por el backend. Keycloak recomienda el flujo de código con PKCE | Evaluar el cambio al flujo estándar antes de producción |
 | Media | Los tokens de acceso y de renovación se guardan en `localStorage`; un fallo de tipo XSS podría robarlos | Mantener la protección contra XSS; evaluar el flujo estándar de Keycloak |
 | Media | Un empleado desactivado sigue habilitado en Keycloak | Deshabilitarlo también en Keycloak |
-| Alta | Vulnerabilidad conocida en `python-multipart` 0.0.9 (chatbot) | Actualizar y probar |
 | Alta | Dependencias del frontend con versión `*` (`clsx`, `motion`, `tailwind-merge`) | Fijar versiones exactas |
 
 ### 12.2 Funcional

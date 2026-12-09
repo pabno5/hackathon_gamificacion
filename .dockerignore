@@ -1,0 +1,16 @@
+# Contexto de construcción de las imágenes de despliegue/ (es la raíz del repo).
+# Nunca entran secretos, dependencias locales ni compilaciones previas.
+**/.env
+**/.env.*
+!**/.env.example
+**/credentials/
+**/*-credentials.json
+**/node_modules/
+**/__pycache__/
+**/.venv/
+frontend/build/
+.git/
+Documentos/
+DocumentosProyecto/
+despliegue/postgres/
+despliegue/respaldos/

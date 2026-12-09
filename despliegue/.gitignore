@@ -1,0 +1,4 @@
+# Copias locales de la base (datos personales): nunca al repositorio.
+respaldos/
+credentials/
+.env

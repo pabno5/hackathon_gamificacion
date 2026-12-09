@@ -1,14 +1,28 @@
 # Despliegue en producción
 
 Pila de producción para el VPS (Oracle Cloud, ARM64, Ubuntu). Corresponde a las
-tareas 2.1.3 y 2.1.5 de `DocumentosProyecto/PLAN_DESPLIEGUE_VPS.md`.
+tareas 2.1.3, 2.1.5, 2.1.6, 2.1.8 y 2.1.9 de `DocumentosProyecto/PLAN_DESPLIEGUE_VPS.md`.
+
+Todo se publica en un solo dominio:
+
+| Ruta | Servicio |
+|---|---|
+| `/` y las rutas de la aplicación | Frontend (archivos compilados, servidos por Caddy) |
+| `/api/...` | API |
+| `/chatbot/buscar` | Consulta pública del chatbot (la administración de documentos solo la usa la API por la red interna) |
+| `/auth/...` | Keycloak (sin la consola de administración ni el realm `master`) |
 
 | Servicio | Imagen | Qué hace |
 |---|---|---|
 | `postgres` | `postgres:17-alpine` | Una base para la API (`cardenas_app`) y otra para Keycloak (`keycloak`), cada una con su usuario. Zona horaria UTC |
 | `keycloak` | `keycloak:26.0.7` | Inicio de sesión en modo producción (`start`), publicado en `https://<dominio>/auth` |
-| `caddy` | `caddy:2-alpine` | HTTPS automático (Let's Encrypt), cabeceras de seguridad y proxy |
-| API, frontend, chatbot | — | Se agregan con la tarea 2.1.5 |
+| `api` | `cardenas-api` (se construye: `api/Dockerfile`) | API Node en modo producción |
+| `chatbot` | `cardenas-chatbot` (se construye: `chatbot/Dockerfile`) | Chatbot con el modelo de embeddings incluido. Los PDF y su índice quedan en el volumen `chatbot_data` |
+| `respaldo` | `cardenas-respaldo` (se construye: `respaldo/Dockerfile`) | Copia diaria de las dos bases y de los PDF del chatbot, y copia externa cifrada |
+| `caddy` | `cardenas-web` (se construye: `caddy/Dockerfile`) | Caddy con el frontend compilado: HTTPS automático (Let's Encrypt), cabeceras de seguridad y proxy |
+
+Las imágenes se construyen desde la raíz del repositorio (`.dockerignore` deja
+fuera los `.env`, las credenciales y las dependencias locales).
 
 ## Archivos
 
@@ -20,6 +34,10 @@ tareas 2.1.3 y 2.1.5 de `DocumentosProyecto/PLAN_DESPLIEGUE_VPS.md`.
 | `postgres/initdb/01-bases.sh` | Crea las dos bases y sus usuarios la primera vez que arranca PostgreSQL (volumen vacío) |
 | `keycloak/realm-cardenas.json` | Realm `Cardenas` de producción. Los valores `${...}` se reemplazan con las variables del `.env` al importarlo |
 | `caddy/Caddyfile` | Sitio, HTTPS y rutas |
+| `api/`, `chatbot/`, `caddy/Dockerfile` | Construcción de las imágenes |
+| `respaldo/` | Scripts de copia, restauración y programación |
+| `respaldos/` | **No se versiona.** Copias locales (tienen datos personales) |
+| `credentials/` | **No se versiona.** Aquí va la llave de Google Calendar (`google-calendar-credentials.json`) |
 
 ## Primera puesta en marcha
 
@@ -29,11 +47,88 @@ tareas 2.1.3 y 2.1.5 de `DocumentosProyecto/PLAN_DESPLIEGUE_VPS.md`.
 2. Con el subdominio ya apuntando a la IP del VPS y los puertos 80 y 443 abiertos:
 
    ```sh
-   docker compose up -d
-   docker compose ps        # postgres y keycloak deben quedar "healthy"
+   docker compose up -d --build   # la primera construcción tarda (el chatbot, varios minutos)
+   docker compose ps              # postgres, keycloak, api y chatbot deben quedar "healthy"
    ```
 
-3. Caddy obtiene el certificado en el primer acceso a `https://<dominio>`.
+3. Crear el esquema y el primer administrador (una sola vez):
+
+   ```sh
+   docker compose run --rm --no-deps api node scripts/migrate.js
+   docker compose run --rm --no-deps api node scripts/create-admin.js <correo> '<contraseña>' <nombres> <apellidos> <documento>
+   ```
+
+   Escribir el segundo comando con un espacio al inicio para que no quede en el
+   historial de la terminal. `migrate.js` también aplica las migraciones nuevas
+   en cada actualización.
+
+4. Caddy obtiene el certificado en el primer acceso a `https://<dominio>`.
+
+## Actualizar
+
+```sh
+git pull
+docker compose up -d --build
+docker compose run --rm --no-deps api node scripts/migrate.js
+```
+
+## Copias de seguridad
+
+El servicio `respaldo` hace una copia diaria a las 3:00 a. m. (hora de Colombia;
+`RESPALDO_HORA_UTC=8`) y otra al arrancar si no hay una de las últimas 24 horas.
+Cada copia queda en `respaldos/<fecha>/` con:
+
+| Archivo | Contenido |
+|---|---|
+| `cardenas_app.dump`, `keycloak.dump` | Las dos bases (`pg_dump`) |
+| `globales.sql` | Roles de PostgreSQL |
+| `chatbot.tar.gz` | PDF del chatbot y su índice |
+| `SHA256SUMS` | Sumas para verificar que la copia no está dañada |
+
+Se conservan las últimas 7 copias locales (`RESPALDO_RETENER`). El contenedor
+aparece como no sano si la última copia tiene más de 26 horas.
+
+**Copia externa (necesaria: si se pierde el VPS se pierde todo).** Las copias
+tienen datos personales, así que salen del VPS solo cifradas con
+[age](https://age-encryption.org):
+
+1. En un equipo del equipo (no en el VPS): `age-keygen -o cardenas-respaldo.key`.
+   Guardar ese archivo en el gestor del equipo: sin él no se pueden leer las copias.
+2. Poner la llave pública (`age1...`, la imprime el comando) en
+   `RESPALDO_CLAVE_PUBLICA`.
+3. Configurar el destino con rclone en `credentials/rclone.conf` (por ejemplo,
+   el almacenamiento de objetos de Oracle, compatible con S3) y ponerlo en
+   `RCLONE_DESTINO` (p. ej. `oracle:cardenas-respaldos`).
+4. `docker compose up -d respaldo` y revisar `docker compose logs respaldo`.
+
+Se borran las copias externas de más de 30 días (`RESPALDO_DIAS_EXTERNOS`).
+
+Copia manual: `docker compose run --rm respaldo respaldo.sh`.
+
+### Restaurar
+
+```sh
+docker compose stop api keycloak chatbot
+docker compose run --rm respaldo restaurar.sh            # lista las copias
+docker compose run --rm respaldo restaurar.sh <fecha> --si
+docker compose up -d
+```
+
+Verifica las sumas antes de tocar nada y reemplaza las dos bases y los PDF del
+chatbot. Para una copia externa, descifrarla antes en `respaldos/`:
+
+```sh
+age -d -i cardenas-respaldo.key cardenas_<fecha>.tar.age | tar -xf - -C respaldos/
+```
+
+En un servidor nuevo: primero `docker compose up -d postgres` con el mismo `.env`
+(crea las bases vacías), luego restaurar y después levantar el resto.
+
+## Google Calendar
+
+Copiar la llave de la cuenta de servicio a `credentials/google-calendar-credentials.json`,
+poner `GOOGLE_CALENDAR_AUTO_SYNC=true` en el `.env` y `docker compose up -d api`.
+Sin la llave, la API funciona y la sincronización queda apagada.
 
 ## Consola de administración de Keycloak
 
@@ -76,7 +171,10 @@ KEYCLOAK_ADMIN_CLIENT_SECRET=<el mismo valor de KC_ADMIN_CLIENT_SECRET>
 ## Probar en un equipo de desarrollo
 
 Con `DOMINIO=localhost` Caddy usa un certificado de su propia CA local
-(el navegador lo marca como no confiable; `curl -k` lo acepta).
+(el navegador lo marca como no confiable; `curl -k` lo acepta). Para que Node
+lo acepte: `docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .`
+y `NODE_EXTRA_CA_CERTS=root.crt`. Con una llave de Groq falsa el chatbot
+arranca y busca en los PDF, pero no responde.
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
@@ -84,6 +182,17 @@ docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
 ```
 
 Si el puerto 8080 ya lo usa el Keycloak de desarrollo, poner `KC_PUERTO_ADMIN=8081`.
+
+## Comprobar la imagen del chatbot en ARM64
+
+Oracle usa ARM64. Desde un equipo x86 se puede compilar en emulación (tarda
+30 minutos o más) y probar que arranca:
+
+```sh
+docker buildx build --platform linux/arm64 -f chatbot/Dockerfile -t cardenas-chatbot:arm64 --load ..
+docker run --rm --platform linux/arm64 -e GROQ_API_KEY=prueba cardenas-chatbot:arm64
+# debe mostrar "Índice listo" y "Uvicorn running"; Ctrl+C para salir
+```
 
 ## Comandos útiles
 

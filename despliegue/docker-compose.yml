@@ -1,8 +1,8 @@
 # Producción en el VPS (Oracle Cloud, ARM64). Uso, desde esta carpeta:
 #   cp .env.example .env   # y completar los valores
-#   docker compose up -d
-# Ver README.md. Los servicios de la API, el frontend y el chatbot se agregan
-# en la tarea 2.1.5 del plan de despliegue.
+#   docker compose up -d --build
+# Ver README.md. Las imágenes de la API, el chatbot y Caddy (con el frontend)
+# se construyen desde la raíz del repositorio.
 
 name: cardenas
 
@@ -82,11 +82,75 @@ services:
           memory: 1536M
     networks: [interna]
 
+  api:
+    build:
+      context: ..
+      dockerfile: despliegue/api/Dockerfile
+    image: cardenas-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      TIMEZONE: America/Bogota
+      DATABASE_URL: postgresql://cardenas_app:${APP_DB_PASSWORD}@postgres:5432/cardenas_app
+      CORS_ORIGINS: https://${DOMINIO}
+      KEYCLOAK_URL: http://keycloak:8080/auth
+      KEYCLOAK_ISSUER: https://${DOMINIO}/auth/realms/Cardenas
+      KEYCLOAK_REALM: Cardenas
+      KEYCLOAK_CLIENT_ID: cardenas-app
+      KEYCLOAK_ADMIN_CLIENT_ID: cardenas-admin
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KC_ADMIN_CLIENT_SECRET}
+      CHATBOT_URL: http://chatbot:8000
+      CHATBOT_INTERNAL_SECRET: ${CHATBOT_INTERNAL_SECRET:?Falta CHATBOT_INTERNAL_SECRET}
+      # Google Calendar: la llave de la cuenta de servicio va en
+      # despliegue/credentials/google-calendar-credentials.json (no se versiona).
+      GOOGLE_CALENDAR_CREDENTIALS_PATH: ./credentials/google-calendar-credentials.json
+      GOOGLE_CALENDAR_AUTO_SYNC: ${GOOGLE_CALENDAR_AUTO_SYNC:-false}
+    volumes:
+      - ./credentials:/app/credentials:ro
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    networks: [interna]
+
+  chatbot:
+    build:
+      context: ..
+      dockerfile: despliegue/chatbot/Dockerfile
+    image: cardenas-chatbot
+    restart: unless-stopped
+    environment:
+      LLM_PROVIDER: groq
+      GROQ_API_KEY: ${GROQ_API_KEY:?Falta GROQ_API_KEY}
+      CHATBOT_INTERNAL_SECRET: ${CHATBOT_INTERNAL_SECRET}
+      CHATBOT_CORS_ORIGINS: https://${DOMINIO}
+      # Detrás de Caddy: la IP real llega en X-Forwarded-For.
+      CHATBOT_TRUST_PROXY: "true"
+    volumes:
+      - chatbot_data:/app/data
+    deploy:
+      resources:
+        limits:
+          # Plan 0.1: hasta 2 GB. En reposo usa ~0,5 GB; sube al indexar PDF.
+          memory: 2G
+    networks: [interna]
+
   caddy:
-    image: caddy:2-alpine
+    build:
+      context: ..
+      dockerfile: despliegue/caddy/Dockerfile
+    image: cardenas-web
     restart: unless-stopped
     depends_on:
       keycloak:
+        condition: service_healthy
+      api:
         condition: service_healthy
     environment:
       DOMINIO: ${DOMINIO}
@@ -100,8 +164,38 @@ services:
       - caddy_config:/config
     networks: [interna]
 
+  respaldo:
+    build: ./respaldo
+    image: cardenas-respaldo
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      RESPALDO_HORA_UTC: ${RESPALDO_HORA_UTC:-8}
+      RESPALDO_RETENER: ${RESPALDO_RETENER:-7}
+      # Copia externa (opcional pero recomendada): destino de rclone y llave
+      # pública de age. Sin RCLONE_DESTINO solo quedan las copias locales.
+      RCLONE_DESTINO: ${RCLONE_DESTINO:-}
+      RCLONE_CONFIG: /credentials/rclone.conf
+      RESPALDO_CLAVE_PUBLICA: ${RESPALDO_CLAVE_PUBLICA:-}
+      RESPALDO_DIAS_EXTERNOS: ${RESPALDO_DIAS_EXTERNOS:-30}
+    volumes:
+      - ./respaldos:/respaldos
+      - chatbot_data:/datos/chatbot
+      - ./credentials:/credentials:ro
+    healthcheck:
+      # Sano si la última copia tiene menos de 26 horas.
+      test: ["CMD-SHELL", "test -f /respaldos/.ultimo && [ $$(( $$(date +%s) - $$(cat /respaldos/.ultimo) )) -lt 93600 ]"]
+      interval: 5m
+      timeout: 5s
+      start_period: 5m
+    networks: [interna]
+
 volumes:
   pgdata:
+  chatbot_data:
   caddy_data:
   caddy_config:
 

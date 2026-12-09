@@ -57,8 +57,8 @@ Las secciones 2 a 4 salen de leer el código y de pruebas puntuales sin base de 
 | M2 | La verificación del token no comprueba el tipo, así que un token de identidad (ID token) se aceptaría como token de acceso | Exigir `typ: Bearer` en `verificarToken` |
 | M3 | El registro del progreso de gamificación y la guía leen el token directo de `localStorage`, sin renovarlo; cerca del vencimiento, el registro de uso puede perderse sin aviso | **Corregido**: `progressTracker.ts` y `tourManager.ts` usan `getToken()` de `user.service` |
 | M4 | Un empleado desactivado ve "no está vinculado como empleado" al intentar ingresar | **Corregido**: la API responde con los códigos `EMPLEADO_DESACTIVADO` y `EMPLEADO_NO_VINCULADO`, y el inicio de sesión muestra "Tu cuenta está desactivada…" |
-| M5 | No existen Dockerfiles ni configuración de producción; solo el compose de Keycloak para desarrollo | Fase 2 (tarea 2.1.5) |
-| M6 | Dependencias del chatbot: `pandas 2.0.0` no tiene paquetes para Python 3.12; `faiss-cpu 1.7.4` debe verificarse en ARM; `python-multipart 0.0.9` tiene una vulnerabilidad conocida | Contenedor con Python 3.11 y actualizar dependencias, probando en ARM |
+| M5 | No existen Dockerfiles ni configuración de producción; solo el compose de Keycloak para desarrollo | **Resuelto** (8 dic): carpeta `despliegue/` |
+| M6 | Dependencias del chatbot: `pandas 2.0.0` no tiene paquetes para Python 3.12; `faiss-cpu 1.7.4` debe verificarse en ARM; `python-multipart 0.0.9` tiene una vulnerabilidad conocida | **Resuelto** (8 dic): contenedor con Python 3.11 y dependencias actualizadas. En ARM64 (emulado en el equipo de desarrollo) todas las dependencias instalan con paquetes para aarch64, incluidos torch y faiss-cpu; falta terminar la imagen y probar que arranca (se repite el 9 de diciembre) |
 | M7 | Falta el aviso legal del chatbot ("no reemplaza el criterio médico", BOT-06) | Agregarlo en las dos ventanas del chatbot |
 | M8 | Cuatro commits del 7 de diciembre no llegaron a la versión final (mensajes de sesión, búsqueda por tipo de documento, proveedor de pacientes, README) | Rehacer lo que se necesite (A6, M4, README) |
 
@@ -271,7 +271,7 @@ Enviar los resultados para cerrar la Fase 1 y ajustar la lista de la Fase 2.
 | 7 | El panel se actualiza solo | No se actualiza (A1) | ❌ Confirmado: siguió en 38% con 63% en la base → **corregido** → ✅ pasa de 63% a 75% sin recargar |
 | 8 | Empleado desactivado intenta ingresar | Se rechaza con "no está vinculado" (M4) | ✅ Se rechaza (403), y el token que ya tenía también deja de servir. El mensaje equivocado → **corregido** → "Tu cuenta está desactivada…" |
 | 9 | Porcentaje del médico | Puede contar funciones de historia clínica | ⚠️ Confirmado: el médico tiene 7 funciones activas en lugar de 2, porque **la base de desarrollo no tiene aplicada ninguna de las 3 migraciones del 7 de diciembre**. **Pendiente:** aplicar `2026-12-07_gamificacion_sin_historias.sql` (requiere la aprobación del equipo, porque borra filas de progreso) |
-| 10 | Subir y eliminar un PDF del chatbot | Funciona | ⛔ No se pudo probar: el chatbot no estaba corriendo (la API responde 502 "servicio no disponible"). Se probará con el contenedor del chatbot (tarea 2.1.8) |
+| 10 | Subir y eliminar un PDF del chatbot | Funciona | ✅ Pasa (8 dic) con el contenedor del chatbot de la Fase 2: subir, listar y borrar. Antes no se pudo probar porque el chatbot no estaba corriendo |
 
 También se comprobó que la guía de inducción arranca sola en el primer ingreso y no se puede saltar (GAM-01), con 7 pasos para recepción.
 
@@ -302,4 +302,4 @@ También se comprobó que la guía de inducción arranca sola en el primer ingre
 ### 8.4 Qué falta para cerrar la Fase 1
 
 1. **Migración de gamificación (prueba 9):** aplicarla en la base de desarrollo, si el equipo lo aprueba, o esperar al esquema portable.
-2. **Chatbot (prueba 10):** probarlo con su contenedor en la Fase 2. Necesita `chatbot/.env` con `GROQ_API_KEY`.
+2. ~~**Chatbot (prueba 10):** probarlo con su contenedor en la Fase 2~~ **Hecho** (8 dic): pasa con el contenedor. Para que el chatbot responda en producción falta la llave real de Groq (`GROQ_API_KEY`).

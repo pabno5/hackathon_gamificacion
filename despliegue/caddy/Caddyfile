@@ -7,7 +7,23 @@
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server
+	}
+
+	# API: todo lo que el frontend pide bajo /api.
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	# Chatbot: solo la consulta pública. La administración de documentos
+	# (/admin/documentos) la usa la API por la red interna, no se publica.
+	handle /chatbot/buscar {
+		uri strip_prefix /chatbot
+		reverse_proxy chatbot:8000
+	}
+	handle /chatbot/* {
+		respond 404
 	}
 
 	# Keycloak. La consola de administración y el realm master NO se publican:
@@ -23,8 +39,17 @@
 		}
 	}
 
-	# API y frontend: se agregan con los contenedores de la tarea 2.1.5.
+	# Frontend (archivos compilados dentro de la imagen, ver caddy/Dockerfile).
+	# Las rutas de la aplicación (/login, /portal/...) devuelven index.html.
 	handle {
-		respond "Cárdenas Visión — en preparación" 200
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		# index.html y las rutas de la aplicación: siempre la versión vigente.
+		@no_assets not path /assets/*
+		header @no_assets Cache-Control "no-cache"
+		header X-Frame-Options "DENY"
+		try_files {path} /index.html
+		file_server
 	}
 }

@@ -26,8 +26,9 @@ load_dotenv()
 # CONFIGURACIÓN
 # ==============================
 
-DOCS_FOLDER = "./documentos"
-DB_PATH = "documentos.db"
+# En el contenedor apuntan al volumen de datos (ver despliegue/chatbot/Dockerfile).
+DOCS_FOLDER = os.environ.get("CHATBOT_DOCS_FOLDER", "./documentos")
+DB_PATH = os.environ.get("CHATBOT_DB_PATH", "documentos.db")
 
 # LLM_PROVIDER: "groq" (nube, requiere GROQ_API_KEY) u "ollama" (local, requiere
 # tener Ollama corriendo en la máquina). Útil para probar sin gastar cuota de Groq.
