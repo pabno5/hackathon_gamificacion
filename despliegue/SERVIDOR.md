@@ -185,14 +185,39 @@ Lo que falta completar:
 Guarde una copia del `.env` completo en el gestor de contraseñas del equipo:
 sin él no se pueden restaurar las copias en otro servidor.
 
-**Google Calendar (cuando la llave exista).** Desde su equipo:
+**Google Calendar (cuando la llave exista).** Se usa una cuenta de servicio de
+la cuenta de Google del proyecto:
 
-```powershell
-scp -i $HOME\.ssh\cardenas-oracle google-calendar-credentials.json ubuntu@<IP>:~/hackathon_gamificacion/despliegue/credentials/
-```
+1. En [console.cloud.google.com](https://console.cloud.google.com): proyecto
+   nuevo (`cardenas-portal`), **APIs y servicios → Biblioteca → Google Calendar
+   API → Habilitar**, y **IAM y administración → Cuentas de servicio → Crear**
+   (`cardenas-calendar`, sin roles). En **Claves → Agregar clave → JSON** se
+   descarga la llave.
+2. En [calendar.google.com](https://calendar.google.com), con la misma cuenta:
+   un calendario por sede, compartido con el correo de la cuenta de servicio con
+   permiso **Hacer cambios en los eventos**. Su ID está en **Integrar el
+   calendario** y se pone en **Administración → Sedes**.
+3. Desde su equipo, copie la llave al VPS con el nombre que espera la API:
 
-y en el `.env`, `GOOGLE_CALENDAR_AUTO_SYNC=true`. Sin la llave, la aplicación
-funciona y la sincronización queda apagada.
+   ```powershell
+   scp -i $HOME\.ssh\cardenas-oracle <archivo>.json ubuntu@<IP>:~/hackathon_gamificacion/despliegue/credentials/google-calendar-credentials.json
+   ```
+
+4. En el VPS, dé permiso de lectura al contenedor de la API. La API corre como
+   el usuario `node` (uid 1000) y en la imagen de Oracle el usuario `ubuntu` es
+   el 1001, así que con permisos 600 la API no puede leer la llave:
+
+   ```sh
+   cd ~/hackathon_gamificacion/despliegue
+   chmod 711 credentials
+   sudo chown 1000:ubuntu credentials/google-calendar-credentials.json
+   sudo chmod 640 credentials/google-calendar-credentials.json
+   ```
+
+5. En el `.env`, `GOOGLE_CALENDAR_AUTO_SYNC=true`, y `docker compose up -d api`.
+   En `docker compose logs api` debe aparecer `[Calendar] cliente inicializado`.
+
+Sin la llave, la aplicación funciona y la sincronización queda apagada.
 
 ## 7. Levantar la pila
 
