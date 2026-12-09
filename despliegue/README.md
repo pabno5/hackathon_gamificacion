@@ -39,7 +39,7 @@ fuera los `.env`, las credenciales y las dependencias locales).
 | `caddy/Caddyfile` | Sitio, HTTPS y rutas |
 | `api/`, `chatbot/`, `caddy/Dockerfile` | Construcción de las imágenes |
 | `respaldo/` | Scripts de copia, restauración y programación |
-| `servidor/` | Preparación del VPS (`preparar-servidor.sh`), generación del `.env` (`generar-env.sh`) y DuckDNS (`actualizar-duckdns.sh`). Ver [SERVIDOR.md](SERVIDOR.md) |
+| `servidor/` | Preparación del VPS (`preparar-servidor.sh`), generación del `.env` (`generar-env.sh`), secretos sin mostrarlos en pantalla (`poner-secreto.sh`) y DuckDNS (`actualizar-duckdns.sh`). Ver [SERVIDOR.md](SERVIDOR.md) |
 | `respaldos/` | **No se versiona.** Copias locales (tienen datos personales) |
 | `credentials/` | **No se versiona.** Aquí va la llave de Google Calendar (`google-calendar-credentials.json`) |
 

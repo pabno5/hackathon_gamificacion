@@ -140,16 +140,15 @@ La primera vez, el script tardó unos 4 minutos en una máquina de 1 OCPU.
 
    ```sh
    cd ~/hackathon_gamificacion/despliegue
-   nano credentials/duckdns.env
+   mkdir -p -m 700 credentials
+   echo "DUCKDNS_SUBDOMINIO=cardenas" > credentials/duckdns.env   # sin .duckdns.org
+   bash servidor/poner-secreto.sh credentials/duckdns.env DUCKDNS_TOKEN
    ```
 
-   ```
-   DUCKDNS_SUBDOMINIO=cardenas
-   DUCKDNS_TOKEN=<token que muestra DuckDNS>
-   ```
+   `poner-secreto.sh` pide el token sin mostrarlo (se puede pegar), lo guarda
+   con permisos 600 y no lo deja en el historial de la terminal. Luego:
 
    ```sh
-   chmod 600 credentials/duckdns.env
    bash servidor/actualizar-duckdns.sh        # debe decir "DuckDNS actualizado"
    crontab -e                                  # y agregar la línea:
    */5 * * * * /home/ubuntu/hackathon_gamificacion/despliegue/servidor/actualizar-duckdns.sh >/dev/null 2>&1
@@ -162,10 +161,18 @@ La primera vez, el script tardó unos 4 minutos en una máquina de 1 OCPU.
 ```sh
 cd ~/hackathon_gamificacion/despliegue
 bash servidor/generar-env.sh cardenas.duckdns.org
-nano .env
 ```
 
-El script genera todas las contraseñas y secretos y lista lo que falta:
+El script genera todas las contraseñas y secretos y lista lo que falta. Los
+valores que no son secretos se pueden poner con `nano .env`; los secretos, con
+`poner-secreto.sh`, que no los muestra en pantalla:
+
+```sh
+bash servidor/poner-secreto.sh .env GROQ_API_KEY
+bash servidor/poner-secreto.sh .env SMTP_PASSWORD   # la contraseña de aplicación, sin espacios
+```
+
+Lo que falta completar:
 
 | Variable | De dónde sale |
 |---|---|
