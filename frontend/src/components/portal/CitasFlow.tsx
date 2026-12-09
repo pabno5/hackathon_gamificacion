@@ -47,26 +47,21 @@ export default function CitasFlow() {
   const [submitProgress] = useState(0);
   const [existingUserCedula, setExistingUserCedula] = useState("");
 
+  // Solo los datos mínimos para identificar al paciente y avisarle (decisión P6,
+  // 9 dic 2026): los demás datos viven en el sistema de la clínica. La sede, la
+  // especialidad y el médico se eligen en el paso de agendar, con datos reales.
   const [citasFormData, setCitasFormData] = useState({
     tipo_documento: "",
     numero_documento: "",
     nombres: "",
     apellidos: "",
-    fecha_nacimiento: "",
     telefono: "",
-    telefono_emergencia: "",
-    direccion: "",
     correoPaciente: "",
-    sede: "",
-    eps: "",
-    especialidad: "",
-    acompanante: "",
   });
 
   const [formSectionsCompleted, setFormSectionsCompleted] = useState({
     basicInfo: false,
     contactInfo: false,
-    serviceInfo: false,
   });
 
   const updateProgress = (increment: number, message: string) => {
@@ -165,10 +160,7 @@ export default function CitasFlow() {
             numero_documento: citasFormData.numero_documento.trim(),
             nombres: citasFormData.nombres.trim(),
             apellidos: citasFormData.apellidos.trim(),
-            fecha_nacimiento: vacioANull(citasFormData.fecha_nacimiento),
             telefono: vacioANull(citasFormData.telefono),
-            telefono_emergencia: vacioANull(citasFormData.telefono_emergencia),
-            direccion: vacioANull(citasFormData.direccion),
             correo: vacioANull(citasFormData.correoPaciente),
           });
           if (nuevoPaciente.data.success && nuevoPaciente.data.data) {
@@ -217,17 +209,11 @@ export default function CitasFlow() {
       setFormSectionsCompleted({ ...formSectionsCompleted, basicInfo: true });
     }
 
-    const contactInfoComplete = citasFormData.correoPaciente && citasFormData.telefono;
+    // El correo es opcional: el contacto queda completo con el teléfono.
+    const contactInfoComplete = citasFormData.telefono.trim().length >= 7;
     if (contactInfoComplete && !formSectionsCompleted.contactInfo && formSectionsCompleted.basicInfo) {
-      updateProgress(10, "Información de contacto completada");
+      updateProgress(20, "Información de contacto completada");
       setFormSectionsCompleted({ ...formSectionsCompleted, contactInfo: true });
-    }
-
-    const serviceInfoComplete = citasFormData.sede && citasFormData.eps &&
-      citasFormData.especialidad && citasFormData.acompanante;
-    if (serviceInfoComplete && !formSectionsCompleted.serviceInfo && formSectionsCompleted.contactInfo) {
-      updateProgress(10, "Información del servicio completada");
-      setFormSectionsCompleted({ ...formSectionsCompleted, serviceInfo: true });
     }
   }, [citasFormData, paso]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -473,20 +459,6 @@ export default function CitasFlow() {
                   )}
                 </div>
 
-                {/* Correo electrónico */}
-                <div className="space-y-2">
-                  <Label htmlFor="correoElectronico" className="text-gray-700">Correo electrónico*</Label>
-                  <Input
-                    id="correoElectronico"
-                    type="email"
-                    placeholder="ejemplo@correo.com"
-                    className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl"
-                    value={citasFormData.correoPaciente}
-                    onChange={(e) => setCitasFormData({ ...citasFormData, correoPaciente: e.target.value })}
-                    required
-                  />
-                </div>
-
                 {/* Teléfono de contacto */}
                 <div className="space-y-2">
                   <Label htmlFor="telefonoContacto" className="text-gray-700">Teléfono de contacto*</Label>
@@ -498,116 +470,29 @@ export default function CitasFlow() {
                     value={citasFormData.telefono}
                     onChange={(e) => setCitasFormData({ ...citasFormData, telefono: e.target.value })}
                     required
-                  />
-                </div>
-
-                {/* Contacto de emergencia: nombre + número juntos */}
-                <div className="space-y-2">
-                  <Label htmlFor="acompanante" className="text-gray-700">Nombre del contacto de emergencia*</Label>
-                  <Input
-                    id="acompanante"
-                    type="text"
-                    placeholder="Nombre del familiar o acudiente"
-                    className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl"
-                    value={citasFormData.acompanante}
-                    onChange={(e) => setCitasFormData({ ...citasFormData, acompanante: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="telefonoEmergencia" className="text-gray-700">Teléfono del contacto de emergencia*</Label>
-                  <Input
-                    id="telefonoEmergencia"
-                    type="tel"
-                    placeholder="Número del familiar o acudiente"
-                    className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl"
-                    value={citasFormData.telefono_emergencia}
-                    onChange={(e) => setCitasFormData({ ...citasFormData, telefono_emergencia: e.target.value })}
-                    required
                     minLength={7}
+                    maxLength={20}
                   />
                 </div>
 
-                {/* Selección de sede */}
+                {/* Correo electrónico (opcional) */}
                 <div className="space-y-2">
-                  <Label htmlFor="sede" className="text-gray-700">Selección de sede*</Label>
-                  <Select
-                    value={citasFormData.sede}
-                    onValueChange={(value) => setCitasFormData({ ...citasFormData, sede: value })}
-                    required
-                  >
-                    <SelectTrigger className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl">
-                      <SelectValue placeholder="Selecciona una sede" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="sede1">Sede Principal - Centro</SelectItem>
-                      <SelectItem value="sede2">Sede Norte</SelectItem>
-                      <SelectItem value="sede3">Sede Sur</SelectItem>
-                      <SelectItem value="sede4">Sede Occidente</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* EPS / Aseguradora */}
-                <div className="space-y-2">
-                  <Label htmlFor="eps" className="text-gray-700">EPS / Aseguradora*</Label>
-                  <Select
-                    value={citasFormData.eps}
-                    onValueChange={(value) => setCitasFormData({ ...citasFormData, eps: value })}
-                    required
-                  >
-                    <SelectTrigger className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl">
-                      <SelectValue placeholder="Selecciona tu EPS" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="sura">SURA</SelectItem>
-                      <SelectItem value="sanitas">Sanitas</SelectItem>
-                      <SelectItem value="compensar">Compensar</SelectItem>
-                      <SelectItem value="salud-total">Salud Total</SelectItem>
-                      <SelectItem value="nueva-eps">Nueva EPS</SelectItem>
-                      <SelectItem value="particular">Particular</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* Especialidad o servicio requerido */}
-                <div className="space-y-2">
-                  <Label htmlFor="especialidad" className="text-gray-700">Especialidad o servicio requerido*</Label>
-                  <Select
-                    value={citasFormData.especialidad}
-                    onValueChange={(value) => setCitasFormData({ ...citasFormData, especialidad: value })}
-                    required
-                  >
-                    <SelectTrigger className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl">
-                      <SelectValue placeholder="Selecciona una especialidad" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="oftalmologia">Oftalmología general</SelectItem>
-                      <SelectItem value="optometria">Optometría</SelectItem>
-                      <SelectItem value="cirugia-refractiva">Cirugía refractiva</SelectItem>
-                      <SelectItem value="cataratas">Cataratas</SelectItem>
-                      <SelectItem value="glaucoma">Glaucoma</SelectItem>
-                      <SelectItem value="retina">Retina y vítreo</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="correoElectronico" className="text-gray-700">Correo electrónico (opcional)</Label>
+                  <Input
+                    id="correoElectronico"
+                    type="email"
+                    placeholder="ejemplo@correo.com"
+                    className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl"
+                    value={citasFormData.correoPaciente}
+                    onChange={(e) => setCitasFormData({ ...citasFormData, correoPaciente: e.target.value })}
+                  />
                 </div>
 
               </div>
 
-              {/* ADRES Button */}
-              <div className="mt-8 pt-6 border-t border-gray-200 text-center">
-                <Button
-                  type="button"
-                  variant="outline"
-                  data-progress-id="adres"
-                  className="border-2 border-[#03D4D9] text-[#03D4D9] hover:bg-[#03D4D9] hover:text-white rounded-xl px-8 py-6 transition-colors mb-2"
-                  onClick={() => toast.info("Redirigiendo al sistema ADRES para consultar la EPS del paciente...")}
-                >
-                  ADRES
-                </Button>
-                <p className="text-sm text-gray-600">Consulta la EPS del paciente</p>
-              </div>
+              <p className="mt-6 text-sm text-gray-500">
+                La sede, la especialidad y el médico se eligen en el siguiente paso.
+              </p>
 
               {/* Submit Button */}
               <div className="mt-8">
