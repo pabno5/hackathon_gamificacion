@@ -128,8 +128,8 @@ La lista definitiva sale de la fase 1. Esto es lo que ya sabemos.
 
 | # | Tarea |
 |---|---|
-| 3.1 | Crear la instancia en Oracle (ARM, Ubuntu), con 2 núcleos y 8 a 12 GB de RAM. Guía: `despliegue/SERVIDOR.md`. **En curso (9 dic):** región Bogotá (un solo *availability domain*). Oracle respondió *Out of capacity* unas dos horas, también con 1 núcleo y 6 GB. La cuenta se pasó a *Pay As You Go*; la verificación retiene unos 100 USD en la tarjeta, que el banco libera después. Falta crear la máquina |
-| 3.2 | Endurecer el servidor: acceso solo con llave SSH, cortafuegos (reglas de Oracle y del sistema) con 22, 80 y 443, actualizaciones automáticas de seguridad y bloqueo de intentos de acceso repetidos. **Script listo** (`preparar-servidor.sh`) |
+| 3.1 | Crear la instancia en Oracle (ARM, Ubuntu), con 2 núcleos y 8 a 12 GB de RAM. Guía: `despliegue/SERVIDOR.md`. **En curso (9 dic):** región Bogotá (un solo *availability domain*). Oracle respondió *Out of capacity* unas dos horas, también con 1 núcleo y 6 GB. La cuenta se pasó a *Pay As You Go*; la verificación retiene unos 100 USD en la tarjeta, que el banco libera después. **Hecho:** máquina creada con 1 núcleo y 6 GB (Ubuntu 24.04.5, aarch64, disco de 100 GB); se ampliará a 2 núcleos y 12 GB cuando haya capacidad |
+| 3.2 | Endurecer el servidor: acceso solo con llave SSH, cortafuegos (reglas de Oracle y del sistema) con 22, 80 y 443, actualizaciones automáticas de seguridad y bloqueo de intentos de acceso repetidos. **Hecho (9 dic):** `preparar-servidor.sh` corrió sin errores en unos 4 minutos. Comprobado tras reiniciar: SSH rechaza contraseñas y `root`, fail2ban activo, reglas 80/443 TCP y 443 UDP antes del REJECT de Oracle, 2 GB de swap, zona UTC, Docker 29.10 y Compose 5.8 sin `sudo` |
 | 3.3 | Registrar el subdominio gratuito apuntando a la IP pública |
 | 3.4 | Instalar Docker y desplegar el `docker-compose` de producción; Caddy obtiene el certificado HTTPS |
 | 3.5 | Crear el esquema y los datos de partida, el administrador inicial, las sedes con su calendario de Google y datos de prueba sintéticos |

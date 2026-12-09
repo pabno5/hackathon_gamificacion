@@ -118,6 +118,19 @@ El script (se puede repetir sin daño):
 **Antes de cerrar la sesión**, abra otra terminal y compruebe que puede entrar
 por SSH. Después salga y vuelva a entrar (para usar `docker` sin `sudo`).
 
+En una imagen recién creada, la actualización suele dejar un reinicio
+pendiente (por ejemplo por `libc6`). Si existe `/var/run/reboot-required`,
+reinicie de una vez con `sudo systemctl reboot` y, al volver, compruebe que el
+cortafuegos y el swap siguen activos:
+
+```sh
+sudo iptables -S INPUT | grep -E 'dport (80|443)'   # tres reglas
+swapon --show                                        # /swapfile 2G
+systemctl is-active docker fail2ban                  # active, active
+```
+
+La primera vez, el script tardó unos 4 minutos en una máquina de 1 OCPU.
+
 ## 5. Subdominio
 
 1. Entre a [duckdns.org](https://www.duckdns.org) con la cuenta de Google del

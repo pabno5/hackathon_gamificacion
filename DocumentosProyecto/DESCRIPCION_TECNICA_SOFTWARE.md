@@ -357,7 +357,7 @@ La API reenvía al chatbot la subida y eliminación de PDF, con el secreto inter
 | Keycloak en producción | Hecho (probado en local) | Carpeta `despliegue/`: modo `start`, publicado en `https://<dominio>/auth` detrás de Caddy (HTTPS automático), realm con las URLs del dominio, secreto nuevo de `cardenas-admin`, política de contraseñas y bloqueo por intentos. La consola de administración no se publica: se usa por túnel SSH. Falta probar el correo con el dominio real |
 | Contenedores y configuración de producción | Hecho (probado en local) | API, chatbot y frontend en contenedores, en un solo dominio. Pasan las 10 pruebas del recorrido. Falta probarlo en el VPS (fase 3, en curso: ver 11.4) |
 | Copias de seguridad | Hecho (probado en local) | Copia diaria de las dos bases y de los PDF del chatbot, 7 copias locales y copia externa cifrada (age + rclone). Restauración probada. Aviso por correo si una copia falla o no se hace (Healthchecks.io). Destino externo elegido: almacenamiento de objetos de Oracle; falta configurarlo en el VPS |
-| Servidor (VPS) | En curso | Cuenta de Oracle creada y pasada a *Pay As You Go*. Falta obtener la máquina Ampere: Oracle no tenía capacidad libre en Bogotá (ver 11.4) |
+| Servidor (VPS) | En curso | Máquina creada (1 OCPU y 6 GB, por falta de capacidad para 2 y 12; ver 11.4) y preparada con `preparar-servidor.sh`. Faltan el subdominio, las variables, levantar la pila, las copias externas y el monitoreo |
 
 ---
 
@@ -446,7 +446,7 @@ La guía del backend para desarrollo está en `backend/README.md`.
 |---|---|
 | Proveedor y región | Oracle Cloud, región Colombia Central (Bogotá), con un solo *availability domain* (`AD-1`) |
 | Cuenta | *Pay As You Go*, con una alerta de presupuesto de 1 USD. La máquina prevista está dentro del uso gratuito (*Always Free*), así que no se espera cobro. El cambio de cuenta da acceso a más capacidad y evita que Oracle recupere instancias gratuitas con poco uso de procesador |
-| Máquina | `VM.Standard.A1.Flex` (Ampere, ARM64), 2 OCPU y 12 GB de memoria (mínimo viable: 1 OCPU y 6 GB), disco de 100 GB y 2 GB de *swap* |
+| Máquina | `VM.Standard.A1.Flex` (Ampere, ARM64). Hoy tiene 1 OCPU y 6 GB de memoria; la meta es 2 OCPU y 12 GB, que se ampliará cuando Oracle tenga capacidad (**Edit → Shape**). Disco de 100 GB y 2 GB de *swap* |
 | Sistema | Ubuntu 24.04, hora en UTC |
 | Red | Red `cardenas-vcn` con subred pública e IPv4 pública. Entrada abierta: TCP 22 (SSH), TCP 80, TCP 443 y UDP 443 (HTTP/3). El firewall de Ubuntu repite esos puertos |
 | Acceso | SSH solo con llave (sin contraseña ni ingreso como `root`), bloqueo de IP tras 5 intentos fallidos (fail2ban). La consola de Keycloak no se publica: se usa por túnel SSH |
