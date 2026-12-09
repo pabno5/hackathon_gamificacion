@@ -181,6 +181,7 @@ services:
       RCLONE_CONFIG: /credentials/rclone.conf
       RESPALDO_CLAVE_PUBLICA: ${RESPALDO_CLAVE_PUBLICA:-}
       RESPALDO_DIAS_EXTERNOS: ${RESPALDO_DIAS_EXTERNOS:-30}
+      RESPALDO_AVISO_URL: ${RESPALDO_AVISO_URL:-}
     volumes:
       - ./respaldos:/respaldos
       - chatbot_data:/datos/chatbot

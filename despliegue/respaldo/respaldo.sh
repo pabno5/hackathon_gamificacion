@@ -16,6 +16,16 @@ export PGHOST=postgres PGUSER=postgres PGPASSWORD="$POSTGRES_PASSWORD"
 
 log() { echo "[respaldo $(date -u +%FT%TZ)] $*"; }
 
+# Monitoreo (opcional, p. ej. Healthchecks.io): se avisa al terminar bien y
+# también si algo falla. Si deja de llegar el aviso diario, el servicio de
+# monitoreo manda el correo.
+avisar() {
+    [ -n "${RESPALDO_AVISO_URL:-}" ] || return 0
+    curl -fsS -m 10 --retry 3 -o /dev/null "$RESPALDO_AVISO_URL$1" || log "aviso: no se pudo notificar al monitoreo"
+}
+# shellcheck disable=SC2154  # estado se asigna dentro del trap
+trap 'estado=$?; [ "$estado" -eq 0 ] || { log "ERROR: la copia falló (código $estado)"; avisar /fail; }' EXIT
+
 mkdir -p "$DIR.parcial"
 for db in cardenas_app keycloak; do
     pg_dump -Fc -d "$db" -f "$DIR.parcial/$db.dump"
@@ -49,3 +59,4 @@ else
 fi
 
 date -u +%s > "$DESTINO/.ultimo"
+avisar ""

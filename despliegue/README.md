@@ -3,6 +3,9 @@
 Pila de producción para el VPS (Oracle Cloud, ARM64, Ubuntu). Corresponde a las
 tareas 2.1.3, 2.1.5, 2.1.6, 2.1.8 y 2.1.9 de `DocumentosProyecto/PLAN_DESPLIEGUE_VPS.md`.
 
+**Para montar el servidor desde cero** (crear la instancia en Oracle, endurecerla,
+subdominio, copia externa y monitoreo), seguir [SERVIDOR.md](SERVIDOR.md).
+
 Todo se publica en un solo dominio:
 
 | Ruta | Servicio |
@@ -36,13 +39,16 @@ fuera los `.env`, las credenciales y las dependencias locales).
 | `caddy/Caddyfile` | Sitio, HTTPS y rutas |
 | `api/`, `chatbot/`, `caddy/Dockerfile` | Construcción de las imágenes |
 | `respaldo/` | Scripts de copia, restauración y programación |
+| `servidor/` | Preparación del VPS (`preparar-servidor.sh`), generación del `.env` (`generar-env.sh`) y DuckDNS (`actualizar-duckdns.sh`). Ver [SERVIDOR.md](SERVIDOR.md) |
 | `respaldos/` | **No se versiona.** Copias locales (tienen datos personales) |
 | `credentials/` | **No se versiona.** Aquí va la llave de Google Calendar (`google-calendar-credentials.json`) |
 
 ## Primera puesta en marcha
 
-1. Copiar `.env.example` a `.env` y completarlo. Cada contraseña y secreto se
-   genera con `openssl rand -base64 24` y se guarda en el gestor del equipo.
+1. Crear el `.env` con `bash servidor/generar-env.sh <dominio>` (genera las
+   contraseñas y secretos) y completar lo que el script lista. Si se hace a mano,
+   cada secreto se genera con `openssl rand -hex 24` (no base64: un `/` rompe
+   `DATABASE_URL`). Guardar el `.env` en el gestor del equipo.
    `SMTP_PASSWORD` es la contraseña de aplicación de la cuenta de Google del proyecto.
 2. Con el subdominio ya apuntando a la IP del VPS y los puertos 80 y 443 abiertos:
 
@@ -102,6 +108,10 @@ tienen datos personales, así que salen del VPS solo cifradas con
 4. `docker compose up -d respaldo` y revisar `docker compose logs respaldo`.
 
 Se borran las copias externas de más de 30 días (`RESPALDO_DIAS_EXTERNOS`).
+
+**Aviso si una copia falla.** Con `RESPALDO_AVISO_URL` (un chequeo de
+Healthchecks.io), cada copia correcta avisa y cada falla avisa con `/fail`; si un
+día no llega el aviso, el servicio manda un correo (ver SERVIDOR.md, paso 10).
 
 Copia manual: `docker compose run --rm respaldo respaldo.sh`.
 

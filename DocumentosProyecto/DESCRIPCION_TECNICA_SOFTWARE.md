@@ -246,7 +246,7 @@ Todas las rutas (salvo las indicadas) se montan bajo `/api/v1`. Todas las respue
 | Módulo | Método y ruta | Acceso | Función |
 |---|---|---|---|
 | Sistema | `GET /` | Público | Confirmación de que el servidor responde |
-| Sistema | `GET /test-connection` | Público | Estado de la base de datos (sin detalles técnicos) |
+| Sistema | `GET /test-connection`, `GET /api/v1/salud` | Público | Estado de la base de datos (sin detalles técnicos). La segunda la publica Caddy para el monitoreo externo |
 | Sistema | `GET /api/v1/calendar/sync-stats` | Administrador | Estadísticas del sincronizador de Google Calendar |
 | auth | `POST /auth/login` | Público (límite estricto) | Inicio de sesión con Keycloak; devuelve los tokens y el perfil |
 | auth | `POST /auth/cambiar-password-inicial` | Público (límite estricto) | Primer ingreso: cambia la contraseña inicial (temporal) y devuelve la sesión. Pide el correo, la contraseña inicial y la nueva |

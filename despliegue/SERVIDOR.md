@@ -1,0 +1,286 @@
+# Puesta en marcha en Oracle Cloud
+
+Guía paso a paso de la fase 3 de `DocumentosProyecto/PLAN_DESPLIEGUE_VPS.md`
+(tareas 3.1 a 3.6). Lo que pasa dentro de la pila (servicios, copias,
+restauración, consola de Keycloak) está en [README.md](README.md).
+
+Durante esta fase solo se cargan **datos sintéticos** (Ley 1581 de 2012).
+
+| Paso | Dónde | Tarea del plan |
+|---|---|---|
+| 1. Llave SSH | Equipo del equipo | 3.1 |
+| 2. Crear la instancia | Consola de Oracle | 3.1 |
+| 3. Abrir 80 y 443 en la red | Consola de Oracle | 3.2 |
+| 4. Preparar el servidor | VPS | 3.2 |
+| 5. Subdominio | DuckDNS y VPS | 3.3 |
+| 6. Variables y llaves | VPS | 3.4 |
+| 7. Levantar la pila | VPS | 3.4 |
+| 8. Esquema, administrador y sedes | VPS y portal | 3.5 |
+| 9. Copia externa y prueba de restauración | Oracle, equipo y VPS | 3.5b |
+| 10. Monitoreo | UptimeRobot y Healthchecks.io | 3.6 |
+
+## 1. Llave SSH
+
+En el computador desde el que se administrará el VPS (PowerShell):
+
+```powershell
+ssh-keygen -t ed25519 -f $HOME\.ssh\cardenas-oracle -C cardenas-vps
+```
+
+Ponga una frase de paso. Se crean `cardenas-oracle` (privada: no sale de ese
+equipo; guarde una copia en el gestor del equipo) y `cardenas-oracle.pub`
+(pública: se pega en Oracle).
+
+## 2. Crear la instancia
+
+En la consola de Oracle: **Compute → Instances → Create instance**.
+
+| Campo | Valor |
+|---|---|
+| Name | `cardenas-vps` |
+| Image | **Canonical Ubuntu 24.04** (no la versión Minimal) |
+| Shape | **Ampere → VM.Standard.A1.Flex**, 2 OCPU y 12 GB de memoria |
+| Networking | Crear una red (VCN) y una subred pública nuevas; **asignar dirección IPv4 pública** |
+| Add SSH keys | Pegar el contenido de `cardenas-oracle.pub` |
+| Boot volume | 100 GB (el uso gratuito llega a 200 GB en total) |
+
+Anote la **IP pública** que aparece al terminar.
+
+Si Oracle responde *Out of capacity*, pruebe con otro *availability domain* o
+más tarde. Pasar la cuenta a *Pay As You Go* (sin cambiar la máquina, sigue
+dentro del uso gratuito) da prioridad para obtener capacidad y evita que Oracle
+recupere instancias gratuitas con poco uso de procesador (ver plan §5.1). Si lo
+hace, configure una alerta de presupuesto en **Billing → Budgets**.
+
+## 3. Abrir 80 y 443 en la red
+
+Oracle filtra el tráfico en dos lugares: la red (lista de seguridad) y el
+sistema del VPS (lo abre el script del paso 4).
+
+**Networking → Virtual cloud networks →** la red creada **→** la subred pública
+**→ Security → Default Security List → Add Ingress Rules.** Agregue tres
+reglas, todas con *Source CIDR* `0.0.0.0/0`:
+
+| IP Protocol | Destination port |
+|---|---|
+| TCP | 80 |
+| TCP | 443 |
+| UDP | 443 |
+
+La regla del puerto 22 (SSH) ya viene. No abra ningún otro puerto: la base de
+datos y la consola de Keycloak solo escuchan dentro del VPS.
+
+## 4. Preparar el servidor
+
+```powershell
+ssh -i $HOME\.ssh\cardenas-oracle ubuntu@<IP>
+```
+
+En el VPS:
+
+```sh
+git clone -b Union https://github.com/pabno5/hackathon_gamificacion.git
+sudo bash hackathon_gamificacion/despliegue/servidor/preparar-servidor.sh
+```
+
+El script (se puede repetir sin daño):
+
+- actualiza el sistema y activa las actualizaciones automáticas de seguridad,
+  con reinicio a las 3:30 a. m. (Colombia) cuando hace falta;
+- deja SSH solo con llave, sin contraseñas y sin entrar como root;
+- abre 80 y 443 en el cortafuegos del sistema;
+- activa fail2ban: 5 intentos fallidos de SSH bloquean la IP una hora;
+- pone la zona horaria en UTC y 2 GB de swap;
+- instala Docker y Docker Compose con rotación de logs.
+
+**Antes de cerrar la sesión**, abra otra terminal y compruebe que puede entrar
+por SSH. Después salga y vuelva a entrar (para usar `docker` sin `sudo`).
+
+## 5. Subdominio
+
+1. Entre a [duckdns.org](https://www.duckdns.org) con la cuenta de Google del
+   proyecto, cree el subdominio (por ejemplo `cardenas`) y ponga la IP pública
+   en *current ip*.
+2. En el VPS, guarde el token para que el subdominio siga a la IP si cambia:
+
+   ```sh
+   cd ~/hackathon_gamificacion/despliegue
+   nano credentials/duckdns.env
+   ```
+
+   ```
+   DUCKDNS_SUBDOMINIO=cardenas
+   DUCKDNS_TOKEN=<token que muestra DuckDNS>
+   ```
+
+   ```sh
+   chmod 600 credentials/duckdns.env
+   bash servidor/actualizar-duckdns.sh        # debe decir "DuckDNS actualizado"
+   crontab -e                                  # y agregar la línea:
+   */5 * * * * /home/ubuntu/hackathon_gamificacion/despliegue/servidor/actualizar-duckdns.sh >/dev/null 2>&1
+   ```
+
+3. Compruebe desde su equipo: `nslookup cardenas.duckdns.org` debe devolver la IP.
+
+## 6. Variables y llaves
+
+```sh
+cd ~/hackathon_gamificacion/despliegue
+bash servidor/generar-env.sh cardenas.duckdns.org
+nano .env
+```
+
+El script genera todas las contraseñas y secretos y lista lo que falta:
+
+| Variable | De dónde sale |
+|---|---|
+| `SMTP_FROM`, `SMTP_USER` | Correo de la cuenta de Google del proyecto |
+| `SMTP_PASSWORD` | Contraseña de aplicación de esa cuenta |
+| `GROQ_API_KEY` | Llave de Groq |
+| `RCLONE_DESTINO`, `RESPALDO_CLAVE_PUBLICA` | Paso 9 (se pueden dejar vacías por ahora) |
+| `RESPALDO_AVISO_URL` | Paso 10 (puede quedar vacía por ahora) |
+
+Guarde una copia del `.env` completo en el gestor de contraseñas del equipo:
+sin él no se pueden restaurar las copias en otro servidor.
+
+**Google Calendar (cuando la llave exista).** Desde su equipo:
+
+```powershell
+scp -i $HOME\.ssh\cardenas-oracle google-calendar-credentials.json ubuntu@<IP>:~/hackathon_gamificacion/despliegue/credentials/
+```
+
+y en el `.env`, `GOOGLE_CALENDAR_AUTO_SYNC=true`. Sin la llave, la aplicación
+funciona y la sincronización queda apagada.
+
+## 7. Levantar la pila
+
+```sh
+docker compose up -d --build
+```
+
+La primera construcción tarda de 20 a 30 minutos (el chatbot es la más pesada).
+Esta construcción en el VPS es también la prueba definitiva del chatbot en ARM64.
+
+```sh
+docker compose ps
+```
+
+`postgres`, `keycloak`, `api`, `chatbot` y `respaldo` deben quedar *healthy* y
+`caddy` *running*. Abra `https://cardenas.duckdns.org`: Caddy obtiene el
+certificado en el primer acceso (puede tardar unos segundos). Si falla, revise
+`docker compose logs caddy`: casi siempre es el paso 3 o el 5.
+
+## 8. Esquema, administrador y sedes
+
+```sh
+docker compose run --rm --no-deps api node scripts/migrate.js
+ docker compose run --rm --no-deps api node scripts/create-admin.js <correo> '<contraseña>' <nombres> <apellidos> <documento>
+```
+
+El espacio al inicio del segundo comando evita que quede en el historial. La
+contraseña del administrador debe tener al menos 8 caracteres y ser distinta del correo.
+
+En el portal, con el administrador:
+
+1. **Administración → Sedes:** revisar las sedes y poner el ID del calendario de
+   Google de cada una (el calendario debe estar compartido con la cuenta de servicio).
+2. **Administración → Empleados:** crear empleados de prueba (datos sintéticos).
+3. Probar la recuperación de contraseña: debe llegar el correo con un enlace a
+   `https://cardenas.duckdns.org/auth/...`.
+
+## 9. Copia externa y prueba de restauración
+
+**Clave de cifrado** (en un equipo del equipo, no en el VPS):
+
+```powershell
+winget install FiloSottile.age
+age-keygen -o cardenas-respaldo.key
+```
+
+Guarde `cardenas-respaldo.key` en el gestor del equipo. La línea `age1...` que
+imprime es la llave pública: va en `RESPALDO_CLAVE_PUBLICA`.
+
+**Destino en Oracle Object Storage** (gratis hasta 20 GB):
+
+1. **Storage → Buckets → Create bucket:** `cardenas-respaldos`, privado.
+2. Anote el *namespace* (aparece en el detalle del bucket) y la región (por ejemplo `sa-bogota-1`).
+3. **Perfil (arriba a la derecha) → Customer secret keys → Generate secret key.**
+   Copie la llave secreta en ese momento (no se vuelve a mostrar) y el *Access key*.
+4. En el VPS, `nano credentials/rclone.conf`:
+
+   ```
+   [oracle]
+   type = s3
+   provider = Other
+   access_key_id = <Access key>
+   secret_access_key = <llave secreta>
+   endpoint = https://<namespace>.compat.objectstorage.<región>.oraclecloud.com
+   region = <región>
+   no_check_bucket = true
+   ```
+
+   ```sh
+   chmod 600 credentials/rclone.conf
+   ```
+
+5. En el `.env`: `RCLONE_DESTINO=oracle:cardenas-respaldos` y `RESPALDO_CLAVE_PUBLICA=age1...`.
+6. Probar:
+
+   ```sh
+   docker compose up -d respaldo
+   docker compose run --rm respaldo respaldo.sh             # debe terminar con "copia externa subida"
+   docker compose run --rm respaldo rclone ls oracle:cardenas-respaldos
+   ```
+
+**Prueba de restauración (3.5b).** Se hace ahora, mientras solo hay datos de
+prueba, para saber que la copia externa sirve:
+
+1. Descargue la última copia (`cardenas_<fecha>.tar.age`) desde el bucket en la
+   consola de Oracle y descífrela en su equipo:
+
+   ```powershell
+   age -d -i cardenas-respaldo.key -o copia.tar cardenas_<fecha>.tar.age
+   scp -i $HOME\.ssh\cardenas-oracle copia.tar ubuntu@<IP>:~/
+   ```
+
+2. En el VPS, haga un cambio visible (por ejemplo, cree un paciente de prueba) y restaure:
+
+   ```sh
+   cd ~/hackathon_gamificacion/despliegue
+   tar -xf ~/copia.tar -C respaldos/ && rm ~/copia.tar
+   docker compose stop api keycloak chatbot
+   docker compose run --rm respaldo restaurar.sh <fecha> --si
+   docker compose up -d
+   ```
+
+3. Compruebe que el paciente creado después de la copia ya no está, que los
+   empleados entran y que el chatbot responde. Borre `copia.tar` de su equipo.
+
+## 10. Monitoreo
+
+**Disponibilidad:** en [UptimeRobot](https://uptimerobot.com) (plan gratuito),
+con el correo del equipo, cree tres monitores *HTTP(s)* cada 5 minutos:
+
+| Monitor | URL | Comprueba |
+|---|---|---|
+| Portal | `https://cardenas.duckdns.org/` | Caddy y el frontend |
+| API y base | `https://cardenas.duckdns.org/api/v1/salud` (tipo *Keyword*, palabra `ok`) | API y PostgreSQL |
+| Inicio de sesión | `https://cardenas.duckdns.org/auth/realms/Cardenas/.well-known/openid-configuration` | Keycloak |
+
+**Copias de seguridad:** en [Healthchecks.io](https://healthchecks.io) (plan
+gratuito), cree un chequeo con período de 1 día y gracia de 2 horas. Ponga su
+URL (`https://hc-ping.com/...`) en `RESPALDO_AVISO_URL` y:
+
+```sh
+docker compose up -d respaldo
+docker compose run --rm respaldo respaldo.sh
+```
+
+El chequeo debe pasar a verde. Si una copia falla o un día no se hace,
+Healthchecks.io manda el correo.
+
+## Después
+
+- Recorrido de pruebas por rol, desde celular y computador (tarea 3.7).
+- Comprobar las cabeceras de seguridad: `curl -sI https://cardenas.duckdns.org`.
+- Actualizar la aplicación: ver "Actualizar" en [README.md](README.md).

@@ -64,12 +64,13 @@ app.use(generalRateLimit);
 
 // Health
 app.get('/', (_req, res) => {
-  res.send('Servidor Clínica Cárdenas Visión — Supabase Auth + PostgreSQL');
+  res.send('API Clínica Cárdenas Visión');
 });
 
 // Chequeo de salud público: solo dice si la BD responde. No expone la versión
 // del motor ni el mensaje de error (información útil para un atacante).
-app.get('/test-connection', async (_req, res) => {
+// /api/v1/salud es la misma comprobación publicada por Caddy (monitoreo externo).
+const salud = async (_req, res) => {
   try {
     await getPool().query('SELECT 1');
     res.json({ success: true, database: { status: 'ok' } });
@@ -77,7 +78,9 @@ app.get('/test-connection', async (_req, res) => {
     console.error('[health] BD no responde:', error.message);
     res.status(503).json({ success: false, database: { status: 'unavailable' } });
   }
-});
+};
+app.get('/test-connection', salud);
+app.get('/api/v1/salud', salud);
 
 // 5. Routes — /api/v1
 app.use('/api/v1/auth', createAuthRouter());

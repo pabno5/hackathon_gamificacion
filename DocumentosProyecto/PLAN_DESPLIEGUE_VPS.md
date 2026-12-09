@@ -116,6 +116,8 @@ La lista definitiva sale de la fase 1. Esto es lo que ya sabemos.
 | 9 dic | Prueba | En la pila de despliegue local: 16 comprobaciones del flujo (pedir el cambio, rechazar la contraseña actual equivocada, la igual al correo y la igual a la inicial, entrar con la nueva, desactivar con cierre de sesiones, reactivar) y el recorrido completo de 10 pruebas pasan. En el navegador, el primer ingreso pide la contraseña nueva, rechaza una confirmación distinta y entra al portal. Backend: 60 de 60 pruebas |
 | 9 dic | Mensajes y aviso legal | El portal vuelve a mostrar "Sesión iniciada" y "Sesión cerrada", y los avisos de la agenda (cita creada, actualizada o cancelada, errores) salen como notificaciones en lugar de ventanas del navegador. Las dos ventanas del chatbot muestran el aviso legal (BOT-06, M7): apoyo administrativo, no reemplaza el criterio médico |
 | 9 dic | Limpieza | El campo de archivo adjunto de citas queda oculto, porque la API no guarda archivos; las citas antiguas que tengan un enlace lo siguen mostrando. `backend/README.md` reescrito (PostgreSQL, Keycloak, migraciones, primer administrador, pruebas) y retirado `backend/SUPABASE_SETUP.txt`, que describía Supabase y Firebase. `clsx`, `motion` y `tailwind-merge` fijados en las versiones instaladas |
+| 9 dic | Preparación de la fase 3 | Guía paso a paso `despliegue/SERVIDOR.md` (instancia, red, subdominio, variables, copia externa en Oracle Object Storage, prueba de restauración y monitoreo). Scripts en `despliegue/servidor/`: `preparar-servidor.sh` (actualizaciones automáticas, SSH solo con llave, cortafuegos 80/443 respetando las reglas de Oracle, fail2ban, swap, Docker con rotación de logs), `generar-env.sh` (todas las contraseñas al azar) y `actualizar-duckdns.sh`. Ruta pública `GET /api/v1/salud` para el monitoreo y aviso de copias fallidas o ausentes con Healthchecks.io (`RESPALDO_AVISO_URL`). Probado: shellcheck sin avisos y 30 comprobaciones en Ubuntu 24.04 (generador, cortafuegos con reglas tipo Oracle, SSH, fail2ban); aviso de copia correcta y fallida en la pila local |
+| 9 dic | Corrección | `.env.example` recomendaba `openssl rand -base64 24`: un `/` en la contraseña de la base rompe `DATABASE_URL`. Ahora se usa hexadecimal (`openssl rand -hex 24`) |
 | 8 dic | Prueba | La pila completa en local (`DOMINIO=localhost`), por HTTPS a través de Caddy: pasan las 10 pruebas del recorrido, incluida la 10 (subir, listar y borrar un PDF del chatbot). El portal compilado funciona en el navegador: ingreso, panel de inicio y agenda, sin errores en la consola. La consulta pública del chatbot busca en los PDF; la respuesta del modelo queda pendiente de la llave real de Groq. Caddy devuelve 404 en la administración del chatbot, en su documentación y en la consola de Keycloak. `migrate.js` corre dentro del contenedor de la API |
 
 **Documento único por número (8 de diciembre):** por decisión del equipo: en Colombia un número de documento no se repite entre tipos (la TI y la CC de una persona comparten número), el documento es único por número sin importar el tipo. La API ya validaba así; se corrigió el esquema, que permitía repetir el número con otro tipo. Para cambiar de TI a CC al cumplir 18 años se edita el tipo del mismo registro. La migración `2026-12-09_documento_unico_por_numero.sql` lo aplica en bases que tenían la regla por tipo; si encuentra un número repetido, falla sin cambiar nada (probado). La instalación nueva ya la trae. Backend: 53 de 53 pruebas.
@@ -126,13 +128,13 @@ La lista definitiva sale de la fase 1. Esto es lo que ya sabemos.
 
 | # | Tarea |
 |---|---|
-| 3.1 | Crear la instancia en Oracle (ARM, Ubuntu), con 2 núcleos y 8 a 12 GB de RAM |
-| 3.2 | Endurecer el servidor: acceso solo con llave SSH, cortafuegos (reglas de Oracle y del sistema) con 22, 80 y 443, actualizaciones automáticas de seguridad y bloqueo de intentos de acceso repetidos |
+| 3.1 | Crear la instancia en Oracle (ARM, Ubuntu), con 2 núcleos y 8 a 12 GB de RAM. Guía: `despliegue/SERVIDOR.md` |
+| 3.2 | Endurecer el servidor: acceso solo con llave SSH, cortafuegos (reglas de Oracle y del sistema) con 22, 80 y 443, actualizaciones automáticas de seguridad y bloqueo de intentos de acceso repetidos. **Script listo** (`preparar-servidor.sh`) |
 | 3.3 | Registrar el subdominio gratuito apuntando a la IP pública |
 | 3.4 | Instalar Docker y desplegar el `docker-compose` de producción; Caddy obtiene el certificado HTTPS |
 | 3.5 | Crear el esquema y los datos de partida, el administrador inicial, las sedes con su calendario de Google y datos de prueba sintéticos |
 | 3.5b | Probar una restauración completa desde la copia externa |
-| 3.6 | Monitoreo de disponibilidad gratuito con alerta por correo |
+| 3.6 | Monitoreo de disponibilidad gratuito con alerta por correo. **Preparado**: UptimeRobot sobre el portal, `/api/v1/salud` y Keycloak; Healthchecks.io para las copias |
 | 3.7 | Pruebas de uso: recorrido por rol con los checklists de pruebas ya preparados, pruebas desde celular y computador, verificación de HTTPS y cabeceras, y una prueba de carga corta |
 | 3.8 | Registrar resultados y corregir lo que falle |
 
