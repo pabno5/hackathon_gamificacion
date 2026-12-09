@@ -35,8 +35,10 @@ export default function ContrastToggle() {
       aria-label={enabled ? 'Desactivar alto contraste' : 'Activar alto contraste'}
       title={enabled ? 'Desactivar alto contraste' : 'Activar alto contraste'}
       onClick={() => setEnabled((s) => !s)}
-      // moved closer to the right edge per request
-      style={{ position: 'fixed', right: '0.75rem', bottom: '6rem', zIndex: 99999 }}
+      // Misma columna que la burbuja del chat (right 1.5rem, 4rem de ancho):
+      // 1.5 + (4 - 3.5) / 2 = 1.75rem. Queda 0.75rem por encima de ella
+      // (1.5 + 4 + 0.75 = 6.25rem).
+      style={{ position: 'fixed', right: '1.75rem', bottom: '6.25rem', zIndex: 99999 }}
       className={`contrast-toggle flex items-center justify-center w-14 h-14 rounded-full shadow-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2`}
     >
       {enabled ? (
