@@ -178,6 +178,7 @@ Lo que falta completar:
 |---|---|
 | `SMTP_FROM`, `SMTP_USER` | Correo de la cuenta de Google del proyecto |
 | `SMTP_PASSWORD` | Contraseña de aplicación de esa cuenta |
+| `AVISOS_CORREO`, `CLINICA_TELEFONO` | `true` para avisar por correo al paciente cuando su cita se agenda, cambia o se cancela (con el mismo SMTP); el teléfono de la clínica aparece en el correo (opcional) |
 | `GROQ_API_KEY` | Llave de Groq |
 | `RCLONE_DESTINO`, `RESPALDO_CLAVE_PUBLICA` | Paso 9 (se pueden dejar vacías por ahora) |
 | `RESPALDO_AVISO_URL` | Paso 10 (puede quedar vacía por ahora) |
@@ -262,6 +263,10 @@ En el portal, con el administrador:
 2. **Administración → Empleados:** crear empleados de prueba (datos sintéticos).
 3. Probar la recuperación de contraseña: debe llegar el correo con un enlace a
    `https://cardenas.duckdns.org/auth/...`.
+4. Probar los avisos al paciente: agendar una cita para un paciente de prueba
+   con un correo del equipo (por ejemplo `cuenta+paciente@gmail.com`), cambiarle
+   la hora y cancelarla. Deben llegar tres correos, y en `docker compose logs api`
+   aparecer `[Avisos] correo de cita ... enviado`.
 
 ## 9. Copia externa y prueba de restauración
 

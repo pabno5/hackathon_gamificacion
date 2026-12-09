@@ -170,6 +170,8 @@ Desde la opción **Citas** del menú:
    6. Presione **Confirmar cita**.
 4. El portal muestra **Cita agendada**, con el paciente, la fecha, la hora, el especialista, la sede y el motivo.
 
+**Aviso al paciente por correo.** Si el paciente tiene correo registrado, recibe un correo de la clínica con la fecha, la hora, el especialista, la sede y la modalidad de la cita. También recibe un correo si la cita cambia de fecha, hora, médico o sede, o si se cancela. Por privacidad, el correo no incluye el motivo de la cita. Si el paciente no tiene correo, no recibe aviso: confírmele los datos por teléfono.
+
 Si otra persona tomó ese turno mientras usted elegía, el sistema no guarda la cita y muestra **"El médico ya tiene una cita en ese horario"**. Elija otro turno.
 
 ### 6.2 Crear una cita desde el calendario
@@ -207,7 +209,7 @@ Presione **Guardar**.
 2. Cambie los campos que necesite (fecha, hora, médico, sede, motivo, observaciones o estado).
 3. Presione **Guardar**.
 
-Si cambia la fecha o la hora, el sistema verifica que el nuevo turno esté libre.
+Si cambia la fecha o la hora, el sistema verifica que el nuevo turno esté libre. Si cambia la fecha, la hora, el médico o la sede, el paciente con correo recibe un aviso con los nuevos datos.
 
 ### 6.5 Cancelar una cita
 
@@ -215,7 +217,7 @@ Si cambia la fecha o la hora, el sistema verifica que el nuevo turno esté libre
 2. Escriba el **motivo de la cancelación**. Es obligatorio y debe tener al menos 3 caracteres.
 3. Confirme.
 
-La cancelación queda registrada con el motivo y el evento se retira del calendario de Google de la sede.
+La cancelación queda registrada con el motivo y el evento se retira del calendario de Google de la sede. El paciente con correo recibe un aviso de la cancelación, que no incluye el motivo.
 
 ---
 

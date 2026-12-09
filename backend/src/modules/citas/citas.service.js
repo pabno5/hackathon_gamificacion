@@ -108,7 +108,9 @@ class CitasService {
     const actualizada = await this.repo.update(id, cambios, idEmpleado, choque);
     if (!actualizada) throw new NotFoundError('Cita');
 
-    this.events?.emit('cita.updated', { cita: actualizada, empleadoId: idEmpleado });
+    // `anterior` permite a los avisos al paciente saber si cambió fecha, hora,
+    // médico o sede (los cambios de estado no se avisan).
+    this.events?.emit('cita.updated', { cita: actualizada, anterior: existente, empleadoId: idEmpleado });
     return actualizada;
   }
 

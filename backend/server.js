@@ -28,6 +28,7 @@ const { requireRol } = require('./src/shared/middleware/role.middleware');
 const { getAllowedOrigins } = require('./src/shared/utils/origins');
 const eventBus = require('./src/shared/events/eventBus');
 const { registerCalendarListeners } = require('./src/infrastructure/calendarListeners');
+const { registerAvisosListeners } = require('./src/infrastructure/avisosListeners');
 const calendarCron = require('./src/infrastructure/calendarCron');
 const { getPool } = require('./src/infrastructure/db');
 
@@ -98,6 +99,8 @@ app.use('/api/v1/chatbot-docs', createChatbotDocsModule());
 const citasModule = createCitasModule();
 app.use('/api/v1/citas', citasModule.router);
 registerCalendarListeners(citasModule.repo);
+// Avisos por correo al paciente (cita agendada, reprogramada o cancelada)
+registerAvisosListeners();
 
 // Callcenter (BE-03): endpoint máquina-a-máquina para n8n/Vapi. API key, sin login.
 const buildCallcenterRouter = require('./src/modules/citas/citas.callcenter');

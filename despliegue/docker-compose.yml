@@ -111,6 +111,15 @@ services:
       # despliegue/credentials/google-calendar-credentials.json (no se versiona).
       GOOGLE_CALENDAR_CREDENTIALS_PATH: ./credentials/google-calendar-credentials.json
       GOOGLE_CALENDAR_AUTO_SYNC: ${GOOGLE_CALENDAR_AUTO_SYNC:-false}
+      # Avisos por correo al paciente (cita agendada, reprogramada o cancelada),
+      # con el mismo SMTP de Keycloak.
+      AVISOS_CORREO: ${AVISOS_CORREO:-false}
+      CLINICA_TELEFONO: ${CLINICA_TELEFONO:-}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:?Falta SMTP_FROM}
+      SMTP_USER: ${SMTP_USER:?Falta SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?Falta SMTP_PASSWORD}
     volumes:
       - ./credentials:/app/credentials:ro
     deploy:

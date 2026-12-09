@@ -79,6 +79,7 @@ Solo queda pendiente el proveedor genérico de pacientes (`a69d7f43`), que depen
 | jose | ^5.10.0 | Verificación de los tokens de Keycloak (JWKS) |
 | zod | ^4.4.3 | Validación de datos de entrada |
 | googleapis | ^164.1.0 | Google Calendar |
+| nodemailer | ^10.6.6 | Avisos por correo al paciente (SMTP) |
 | node-cron | ^4.2.1 | Sincronización programada con Google Calendar |
 | multer | ^2.0.2 | Recepción de archivos PDF para el chatbot |
 | helmet | ^8.2.0 | Cabeceras de seguridad |
@@ -97,7 +98,7 @@ Se retiraron `@supabase/supabase-js` y `pdfkit`.
 
 Patrón de cada módulo: **repositorio** (consultas SQL) → **servicio** (reglas de negocio) → **controlador** (HTTP) → **router** (rutas y middlewares). Las dependencias se conectan a mano en la función de cada módulo.
 
-**Bus de eventos.** Los servicios emiten eventos internos (`cita.created`, `cita.updated`, `cita.cancelada`, `empleado.created`, `empleado.desactivado`, `tour.completado`, `tour.reiniciado`). Los listeners hacen la sincronización con Google Calendar. Todo ocurre en el mismo proceso.
+**Bus de eventos.** Los servicios emiten eventos internos (`cita.created`, `cita.updated`, `cita.cancelada`, `empleado.created`, `empleado.desactivado`, `tour.completado`, `tour.reiniciado`). Los listeners hacen la sincronización con Google Calendar y los avisos por correo al paciente. Todo ocurre en el mismo proceso.
 
 ### 3.3 Cliente de Keycloak (`infrastructure/keycloak.js`)
 
@@ -331,7 +332,26 @@ La API reenvía al chatbot la subida y eliminación de PDF, con el secreto inter
 
 ### 7.5 Notificaciones (WhatsApp y correo)
 
-**No implementadas.** No hay envíos de WhatsApp, SMS ni correo de avisos. El único correo que envía el sistema es el de recuperación de contraseña, a través de Keycloak.
+**Correo al paciente: implementado en parte (NOT-02 y NOT-03, 9 de diciembre de 2026).**
+- La API avisa al paciente cuando su cita **se agenda**, **se reprograma** o **se cancela**:
+  - envía con la misma cuenta SMTP que usa Keycloak (Gmail con contraseña de aplicación), mediante `nodemailer`;
+  - solo avisa a pacientes con correo, que es opcional;
+  - un cambio de cita se avisa solo si cambian la fecha, la hora, el médico o la sede; los cambios de estado no generan aviso.
+- **Contenido del correo:** nombre del paciente, fecha, hora, especialista, especialidad, sede y modalidad, más el teléfono de la clínica (`CLINICA_TELEFONO`), si está definido. Por privacidad **no incluye** el motivo de la cita, el motivo de cancelación ni el documento.
+- **Si el envío falla,** se registra el error y la cita queda igual.
+- **Cancelaciones desde Google:** las citas que el cron de Calendar cancela porque su evento se borró en Google no generan aviso.
+- **Archivos:**
+  - `modules/citas/citas.avisos.js`: arma el mensaje y decide si se avisa;
+  - `infrastructure/correo.js`: envío SMTP;
+  - `infrastructure/avisosListeners.js`: escucha los eventos de citas.
+- Se activa con `AVISOS_CORREO=true`.
+
+**Pendientes:**
+- Recordatorio antes de la cita (NOT-01 por correo): la clínica debe definir la anticipación y la autorización de tratamiento de datos.
+- WhatsApp y SMS (NOT-01, NOT-04 a NOT-06).
+- Registro de los mensajes enviados y su resultado (NOT-06): hoy solo queda en los registros de la API.
+
+El correo de recuperación de contraseña lo sigue enviando Keycloak.
 
 ### 7.6 Sistema de historias clínicas de la clínica
 
@@ -412,6 +432,9 @@ Falta definir con la clínica cómo se registra la autorización del paciente pa
 | `GOOGLE_CALENDAR_CREDENTIALS_PATH` o `GOOGLE_CALENDAR_CREDENTIALS` | No | Cuenta de servicio de Google |
 | `GOOGLE_CALENDAR_AUTO_SYNC`, `GOOGLE_CALENDAR_SYNC_INTERVAL` | No | Activación y frecuencia de la sincronización |
 | `CALLCENTER_API_KEY` | No | Clave de la integración de llamadas. Sin ella, ese endpoint queda cerrado |
+| `AVISOS_CORREO` | No | `true` activa los avisos por correo al paciente (por defecto apagados) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Solo con avisos | Servidor de correo saliente. En producción son los mismos de Keycloak |
+| `CLINICA_TELEFONO` | No | Teléfono de la clínica que aparece en el correo |
 | `CHATBOT_URL`, `CHATBOT_INTERNAL_SECRET` | Sí (para gestionar documentos) | Servicio del chatbot y secreto compartido |
 
 **Chatbot** (`chatbot/.env`): `GROQ_API_KEY`, `LLM_PROVIDER`, `OLLAMA_URL`, `OLLAMA_MODEL`, `CHATBOT_INTERNAL_SECRET`, `CHATBOT_CORS_ORIGINS`, `CHATBOT_RATE_LIMIT_MAX`, `CHATBOT_RATE_LIMIT_WINDOW`, `CHATBOT_TRUST_PROXY`, `CHATBOT_DOCS_FOLDER`, `CHATBOT_DB_PATH`, `CHATBOT_TRUST_PROXY`.
@@ -485,14 +508,14 @@ La guía del backend para desarrollo está en `backend/README.md`.
 | Datos mínimos del paciente aplicados por el equipo (sección 9) | Confirmar con la clínica y definir el registro de la autorización de tratamiento de datos |
 | Las funciones de los commits que no llegaron a la versión final (sección 2.2) | Rehacerlas sobre la estructura actual si se necesitan |
 | El adjunto de documentos en citas no está implementado: el campo está oculto (`PERMITIR_ADJUNTO` en `CitaModal.jsx`) | Implementar el almacenamiento si la clínica lo necesita |
-| Notificaciones (WhatsApp y correo) no implementadas | Desarrollar según los requerimientos NOT-01 a NOT-06 |
+| Avisos por correo implementados (agendada, reprogramada, cancelada); faltan el recordatorio, WhatsApp y el registro de envíos | Recordatorio cuando la clínica defina anticipación y autorización; WhatsApp según NOT-01 y NOT-04 a NOT-06 (sección 7.5) |
 | La agenda ofrece turnos los sábados y domingos: la configuración tiene jornada, pero no días de atención | Confirmar los días de atención de la clínica y agregarlos a la configuración |
 
 ### 12.3 Calidad y mantenimiento
 
 | Hallazgo | Acción |
 |---|---|
-| Pruebas: 12 archivos con 60 pruebas unitarias en el backend, todas pasan. No hay pruebas automáticas de integración ni del frontend. El 8 de diciembre se hizo un recorrido manual de punta a punta con Keycloak local (inicio de sesión por rol, registro de pacientes, agendamiento, cancelación y desactivación de empleados) | Automatizar ese recorrido como pruebas de integración con un Keycloak de prueba |
+| Pruebas: 13 archivos con 69 pruebas unitarias en el backend, todas pasan. No hay pruebas automáticas de integración ni del frontend. El 8 de diciembre se hizo un recorrido manual de punta a punta con Keycloak local (inicio de sesión por rol, registro de pacientes, agendamiento, cancelación y desactivación de empleados) | Automatizar ese recorrido como pruebas de integración con un Keycloak de prueba |
 | Frontend: un único paquete de 1,2 MB e imágenes de portada de 1,3 a 1,6 MB | Dividir el código y optimizar las imágenes |
 | Sin pruebas de carga | Antes de la entrega (requerimiento NF-12) |
 
