@@ -47,7 +47,7 @@ Las secciones 2 a 4 salen de leer el código y de pruebas puntuales sin base de 
 | A3 | **Keycloak sin protecciones.** El realm no configura autenticación en dos pasos, política de contraseñas ni bloqueo por intentos fallidos | `keycloak/realm-cardenas.json` | Configurarlas en el realm (Documento técnico §4.2, AU-07) |
 | A4 | **Contraseña inicial definitiva.** El administrador crea al empleado con una contraseña que conoce y que no expira | `backend/src/infrastructure/keycloak.js` (`crearUsuario`, `temporary: false`) | Marcarla como temporal para que Keycloak obligue a cambiarla en el primer ingreso |
 | A5 | **Desactivar no deshabilita en Keycloak.** La API bloquea al empleado, pero su cuenta sigue habilitada en Keycloak | `backend/src/modules/empleados/empleados.service.js` | Deshabilitar y rehabilitar también en Keycloak |
-| A6 | **Búsqueda de paciente ambigua.** El documento es único por tipo y número, pero la búsqueda usa solo el número y devuelve el primero que encuentra | `pacientes.repository.js` (`findByDocumento`) y la ruta `/documento/:numero_documento` | Buscar por tipo y número |
+| A6 | ~~Búsqueda de paciente ambigua~~ | — | **Descartado** por decisión del equipo (9 de diciembre): en Colombia un número de documento no se repite entre tipos (la TI y la CC de una persona comparten número). El documento es único por número, como ya validaba la API. Se corrigió el esquema (migración `2026-12-09_documento_unico_por_numero.sql`) |
 
 ### 2.3 Medios
 
@@ -172,7 +172,7 @@ Actualiza la sección 2 de `PLAN_DESPLIEGUE_VPS.md`.
 | ~~2~~ | ~~Esquema portable (con columnas `TIMESTAMPTZ`), variable `DATABASE_URL` y migraciones incorporadas~~ **Hecho** en la Fase 2 | C2, N1, sección 3 |
 | ~~3~~ | ~~Panel de progreso con consulta periódica; retirar Supabase del frontend~~ **Hecho** en el recorrido | A1 |
 | 4 | Endurecer Keycloak: MFA para administradores, política de contraseñas, bloqueo por intentos, contraseña inicial temporal, deshabilitar al desactivar, validar el tipo de token | A3, A4, A5, M2 |
-| 5 | Búsqueda de pacientes por tipo y número | A6 |
+| ~~5~~ | ~~Búsqueda de pacientes por tipo y número~~ Descartado: el documento es único por número | A6 |
 | 6 | Contenedores y configuración de producción (incluido el chatbot en ARM) | M5, M6 |
 | 7 | Copias de seguridad | NF-17 |
 | 8 | Aviso legal del chatbot (el mensaje de cuenta desactivada y el token renovado ya se hicieron) | M7 |
@@ -282,7 +282,7 @@ También se comprobó que la guía de inducción arranca sola en el primer ingre
 | N1 | **Todas las fechas y horas salían corridas 5 horas hacia el futuro**: "última actividad" del panel, auditoría, `created_at`… Las columnas son `TIMESTAMP` sin zona y guardan la hora UTC, pero `pg` las leía en la zona del servidor (Bogotá) | **Corregido** en `backend/src/infrastructure/db.js`: se leen como UTC, con su prueba. Requisito: la base debe usar `TimeZone=UTC`. En el esquema portable conviene pasar a `TIMESTAMPTZ` (tarea 2.1.2) |
 | N2 | La barra de progreso del encabezado mostraba porcentajes como **200%** mientras cargaba: el modo local contaba clics de sesiones anteriores | **Corregido** en `frontend/src/lib/progressTracker.ts` (solo cuenta botones registrados y tope de 100%) |
 | N3 | La agenda ofrece turnos los **sábados y domingos**: la configuración tiene jornada, pero no días de atención | Abierto. Decisión del equipo (sección 6) |
-| N4 | La base de desarrollo **no tiene aplicadas las migraciones del 7 de diciembre**: sigue la tabla `historias_clinicas`, el documento es único solo por número y la auditoría no acepta `SELECT` | Abierto solo en la base de desarrollo. El esquema portable ya las incluye: en una base nueva la prueba 9 da 2 funciones para el médico |
+| N4 | La base de desarrollo **no tiene aplicadas las migraciones del 7 de diciembre**: sigue la tabla `historias_clinicas` y la auditoría no acepta `SELECT` | Abierto solo en la base de desarrollo. El esquema portable ya las incluye: en una base nueva la prueba 9 da 2 funciones para el médico |
 | A2 | Confirmado en la pantalla: sede, EPS y especialidad del registro son **listas fijas inventadas** ("Sede Norte", "Sede Sur"…) que no vienen de la base y no se guardan | Abierto (decisión P6) |
 
 ### 8.3 Archivos modificados

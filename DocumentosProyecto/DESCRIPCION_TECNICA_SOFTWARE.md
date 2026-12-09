@@ -32,7 +32,7 @@
 | Historia clínica eliminada | Se borraron el módulo de la API, la exportación a PDF, la pantalla del portal y la tabla (con una migración). Se desactivaron las 6 funciones de gamificación que dependían de ella |
 | El médico agenda citas | El médico puede crear, cambiar y cancelar citas, y registrar pacientes al agendar |
 | Agendamiento con horarios reales | Nueva pantalla de agendamiento: fecha → horario → especialista → confirmar, basada en la disponibilidad real de la agenda |
-| Documento único por tipo | Un número de documento puede repetirse con tipos distintos (por ejemplo, CC y TI) |
+| Documento de identidad | El número de documento es único sin importar el tipo: en Colombia la TI y la CC de una persona comparten número. La rama había permitido repetirlo con otro tipo; se revirtió en el esquema |
 | Supabase retirado del frontend | El panel de progreso se actualiza consultando la API cada 30 segundos, con la página visible. Ya no depende de Supabase Realtime, que no recibía cambios con Keycloak |
 | Correcciones del recorrido de pruebas | El registro de pacientes nuevos desde Citas ya no falla con los campos opcionales en blanco. Las fechas y horas (última actividad, auditoría) ya no salen corridas 5 horas. La barra de progreso ya no muestra más de 100%. Un empleado desactivado ve un mensaje propio al intentar ingresar |
 | Keycloak para desarrollo | `keycloak/docker-compose.yml` y `keycloak/realm-cardenas.json` levantan un Keycloak local con el realm y los clientes |
@@ -46,7 +46,7 @@ Cuatro commits del 7 de diciembre se hicieron sobre la versión antigua del cód
 | Commit | Qué pretendía | Situación en la rama |
 |---|---|---|
 | `a69d7f43` | Proveedor genérico de pacientes por documento (`services/pacientesProvider.js`) | El archivo no existe. La migración de documento único, el README y una prueba lo mencionan |
-| `7e689c62` | Buscar paciente por tipo y número de documento en el frontend | La búsqueda sigue siendo solo por número |
+| `7e689c62` | Buscar paciente por tipo y número de documento en el frontend | No se rehace: el número es único sin importar el tipo, y la búsqueda por número es la correcta |
 | `ebb6e9bf` | Mensajes emergentes en inicio y cierre de sesión, y al guardar pacientes y citas | Los mensajes no existen en el portal actual |
 | `7a76297b` | README con pacientes por documento y conexión con APIs externas | `backend/README.md` sigue describiendo Firebase |
 
@@ -174,7 +174,7 @@ Sin cambios en esta versión.
 
 | Tabla | Contenido |
 |---|---|
-| `personas` | Datos de empleados y pacientes. El documento es único por **tipo y número** |
+| `personas` | Datos de empleados y pacientes. El número de documento es **único sin importar el tipo** |
 | `roles` | `admin`, `medico`, `recepcionista` |
 | `empleados` | Vínculo de una persona con su usuario de Keycloak (`auth_uid` guarda el `sub` del token), su rol, su estado y si debe completar el tour |
 | `medicos` | Médico vinculado a un empleado, con número de licencia y horario de almuerzo |
@@ -225,7 +225,8 @@ Sin cambios en esta versión.
 |---|---|
 | `backend/config/schema.sql` | Esquema completo para PostgreSQL estándar: tablas, tipos, índices, disparadores y vistas. Ya incluye la agenda, el registro del actor en la auditoría y las migraciones de diciembre |
 | `backend/config/seed.sql` | Roles, sede, especialidades y las 16 funciones de gamificación activas |
-| `backend/config/migrations/2026-12-07_documento_unico_por_tipo.sql` | Documento único por tipo y número; auditoría de consultas |
+| `backend/config/migrations/2026-12-07_documento_unico_por_tipo.sql` | Auditoría de consultas; también hacía el documento único por tipo y número, regla que revierte la migración del 9 de diciembre |
+| `backend/config/migrations/2026-12-09_documento_unico_por_numero.sql` | El número de documento vuelve a ser único sin importar el tipo. Falla sin cambiar nada si encuentra un número repetido |
 | `backend/config/migrations/2026-12-07_gamificacion_sin_historias.sql` | Desactiva las funciones de historia clínica y borra su progreso |
 | `backend/config/migrations/2026-12-07_quitar_historias_clinicas.sql` | Elimina la tabla de historias clínicas. Exige un respaldo previo, que según el archivo se guarda fuera de git |
 | `backend/scripts/migrate.js` | En una base vacía crea el esquema y los datos de partida; después aplica las migraciones pendientes de `config/migrations/` y las registra en la tabla `schema_migrations`. No toca una base creada antes de ese control (`--reset` borra todo; usar con cuidado) |
@@ -445,7 +446,6 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 | Hallazgo | Acción |
 |---|---|
 | El registro de pacientes contradice la versión 2 de los requerimientos | Definir con la clínica (sección 9) |
-| La búsqueda de pacientes es solo por número, aunque el documento es único por tipo y número: dos pacientes pueden compartir número | Buscar por tipo y número (rehacer el commit `7e689c62`) |
 | Las funciones de los commits que no llegaron a la versión final (sección 2.2) | Rehacerlas sobre la estructura actual si se necesitan |
 | El campo de archivo adjunto de citas no guarda el archivo | Ocultarlo o implementar el almacenamiento |
 | Notificaciones (WhatsApp y correo) no implementadas | Desarrollar según los requerimientos NOT-01 a NOT-06 |

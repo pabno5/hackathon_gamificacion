@@ -7,10 +7,10 @@
 -- Instalación en una base vacía: `node scripts/migrate.js` (aplica este
 -- archivo, seed.sql y registra las migraciones ya incorporadas).
 --
--- Incorpora: migración de la agenda (BE-02), actor en auditoría (BE-06) y las
--- tres migraciones del 2026-12-07 (sin historia clínica, documento único por
--- tipo y número, gamificación sin historias). Se retiró la tabla `documentos`
--- (no se usaba).
+-- Incorpora: migración de la agenda (BE-02), actor en auditoría (BE-06), las
+-- tres migraciones del 2026-12-07 (sin historia clínica, auditoría de
+-- consultas, gamificación sin historias) y la del 2026-12-09 (documento único
+-- por número). Se retiró la tabla `documentos` (no se usaba).
 --
 -- Fechas y horas: las columnas de momento son TIMESTAMPTZ. Las de calendario
 -- (fecha_cita, hora_inicio…) son DATE/TIME sin zona: hora local de la clínica.
@@ -42,10 +42,11 @@ CREATE TABLE personas (
     updated_at       TIMESTAMPTZ DEFAULT NOW() NOT NULL,
     deleted_at       TIMESTAMPTZ,
     created_by       UUID,
-    -- Un mismo número puede existir con tipos distintos (CC y TI).
-    CONSTRAINT personas_tipo_numero_documento_key UNIQUE (tipo_documento, numero_documento)
+    -- El número es único sin importar el tipo: en Colombia la TI y la CC de
+    -- una persona comparten número, y no se repite entre personas (decisión
+    -- del equipo, 2026-12-09). La restricción también sirve de índice.
+    CONSTRAINT personas_numero_documento_key UNIQUE (numero_documento)
 );
-CREATE INDEX idx_personas_numero_documento ON personas(numero_documento);
 CREATE INDEX idx_personas_correo ON personas(correo);
 CREATE INDEX idx_personas_deleted_at ON personas(deleted_at) WHERE deleted_at IS NULL;
 
@@ -435,4 +436,5 @@ WHERE emp.activo = TRUE;
 INSERT INTO schema_migrations (nombre) VALUES
     ('2026-12-07_documento_unico_por_tipo.sql'),
     ('2026-12-07_gamificacion_sin_historias.sql'),
-    ('2026-12-07_quitar_historias_clinicas.sql');
+    ('2026-12-07_quitar_historias_clinicas.sql'),
+    ('2026-12-09_documento_unico_por_numero.sql');

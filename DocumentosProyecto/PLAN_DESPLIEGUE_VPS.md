@@ -80,7 +80,7 @@ La lista definitiva sale de la fase 1. Esto es lo que ya sabemos.
 | AU-06 Completar el perfil en el primer acceso | No existe | Confirmar si sigue vigente; si no, retirarlo de los documentos |
 | Contraseña inicial (Documento técnico §4.3) | El administrador la define y la conoce | Marcarla como temporal en Keycloak para que el empleado la cambie al primer ingreso |
 | P6 Pacientes con datos mínimos | Se guarda el formulario completo | Decidir qué campos se conservan |
-| Búsqueda de pacientes por tipo y número | Solo por número | Corregir |
+| ~~Búsqueda de pacientes por tipo y número~~ | Se busca por número | **Descartado**: el documento es único por número (ver 2.4) |
 | Mensajes emergentes de inicio y cierre de sesión | Se perdieron en la integración | Rehacer |
 | Campo de archivo adjunto en citas | No guarda nada | Ocultarlo |
 | CIT-11 Recordatorios por correo | No implementados | Confirmar si entran en esta etapa o se posponen con WhatsApp |
@@ -103,7 +103,7 @@ La lista definitiva sale de la fase 1. Esto es lo que ya sabemos.
 | 8 dic | 2.1.2b `DATABASE_URL` | La API, `migrate.js` y `create-admin.js` leen `DATABASE_URL` y aceptan `SUPABASE_DATABASE_URL`. Se actualizó `backend/.env.example` |
 | 8 dic | Prueba | En PostgreSQL 17 limpio (Docker): la instalación, la segunda ejecución y el seed solo funcionan; una migración que falla se revierte. Con una segunda API apuntando a esa base pasó el recorrido completo de la tabla 7.2, salvo el chatbot. La prueba 9 da 2 funciones para el médico. Horas correctas (diferencia de 0 s con la hora real). La estructura resultante coincide con la de desarrollo, salvo los cambios buscados. Backend: 50 de 50 pruebas |
 
-**Hallazgo confirmado en la prueba (A6):** la base nueva acepta el mismo número con tipos distintos (CC y TI), pero la API todavía lo rechaza con 409 ("El número de documento ya está registrado"), porque la validación y la búsqueda usan solo el número. Se corrige con la tarea "Búsqueda de pacientes por tipo y número".
+**Documento único por número (9 de diciembre):** por decisión del equipo (9 de diciembre): en Colombia un número de documento no se repite entre tipos (la TI y la CC de una persona comparten número), el documento es único por número sin importar el tipo. La API ya validaba así; se corrigió el esquema, que permitía repetir el número con otro tipo. Para cambiar de TI a CC al cumplir 18 años se edita el tipo del mismo registro. La migración `2026-12-09_documento_unico_por_numero.sql` lo aplica en bases que tenían la regla por tipo; si encuentra un número repetido, falla sin cambiar nada (probado). La instalación nueva ya la trae. Backend: 53 de 53 pruebas.
 
 ---
 

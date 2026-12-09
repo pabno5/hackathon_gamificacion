@@ -1,5 +1,6 @@
--- El documento es único por tipo + número (un mismo número puede existir como CC y como TI).
--- Requerido por pacientesProvider (ON CONFLICT (tipo_documento, numero_documento)).
+-- Auditoría de consultas (accion = 'SELECT') y documento único por tipo + número.
+-- La parte del documento la revierte 2026-12-09_documento_unico_por_numero.sql
+-- (decisión del equipo: en Colombia el número no se repite entre tipos).
 ALTER TABLE personas DROP CONSTRAINT IF EXISTS personas_numero_documento_key;
 ALTER TABLE personas ADD CONSTRAINT personas_tipo_numero_documento_key UNIQUE (tipo_documento, numero_documento);
 
