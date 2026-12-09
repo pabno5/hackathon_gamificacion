@@ -32,3 +32,45 @@ test('verificarToken valida firma, emisor, client y expiración', async () => {
     server.close();
   }
 });
+
+test('KEYCLOAK_ISSUER: exige el emisor público aunque se use la URL interna', async () => {
+  const { publicKey, privateKey } = await generateKeyPair('RS256');
+  const jwk = { ...(await exportJWK(publicKey)), kid: 'k2', alg: 'RS256' };
+  const server = http.createServer((_req, res) => res.end(JSON.stringify({ keys: [jwk] })));
+  await new Promise((r) => server.listen(0, r));
+  delete require.cache[require.resolve('./keycloak')];
+  process.env.KEYCLOAK_URL = `http://localhost:${server.address().port}`; // "interna"
+  process.env.KEYCLOAK_REALM = 'test';
+  process.env.KEYCLOAK_CLIENT_ID = 'app';
+  process.env.KEYCLOAK_ISSUER = 'https://clinica.example/auth/realms/test'; // pública
+  const { verificarToken } = require('./keycloak');
+  const firmar = (issuer) => new SignJWT({ azp: 'app' }).setProtectedHeader({ alg: 'RS256', kid: 'k2' })
+    .setIssuer(issuer).setSubject('user-2').setIssuedAt().setExpirationTime('5m').sign(privateKey);
+  try {
+    assert.equal((await verificarToken(await firmar(process.env.KEYCLOAK_ISSUER))).sub, 'user-2');
+    await assert.rejects(verificarToken(await firmar(`${process.env.KEYCLOAK_URL}/realms/test`)));
+  } finally {
+    delete process.env.KEYCLOAK_ISSUER;
+    server.close();
+  }
+});
+
+test('crearUsuario traduce el rechazo de la política de contraseñas', async () => {
+  const server = http.createServer((req, res) => {
+    if (req.url.endsWith('/token')) return res.end(JSON.stringify({ access_token: 'x' }));
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: 'invalidPasswordNotUsernameMessage', error_description: 'Invalid password' }));
+  });
+  await new Promise((r) => server.listen(0, r));
+  delete require.cache[require.resolve('./keycloak')];
+  process.env.KEYCLOAK_URL = `http://localhost:${server.address().port}`;
+  const { crearUsuario } = require('./keycloak');
+  try {
+    await assert.rejects(
+      crearUsuario({ email: 'a@b.co', password: 'a@b.co', nombres: 'A', apellidos: 'B' }),
+      (e) => e.politica === true && e.message === 'La contraseña no puede ser igual al correo'
+    );
+  } finally {
+    server.close();
+  }
+});

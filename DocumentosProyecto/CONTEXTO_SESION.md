@@ -56,7 +56,7 @@
 | Copias de seguridad | Obligatorias: volcado diario de las dos bases y copia fuera del VPS |
 | Carpeta `Documentos/` | Contiene documentos del cliente y está en el repositorio público. **Se deja así** hasta el cierre: el equipo hará una copia completa y borrará todo antes de entregar. **No volver a proponer retirarla** |
 | Historia clínica | Eliminada. La clínica la gestiona en su propio sistema |
-| Documento de identidad | **Único por número**, sin importar el tipo: en Colombia la TI y la CC de una persona comparten número (9 dic). No validar por tipo y número |
+| Documento de identidad | **Único por número**, sin importar el tipo: en Colombia la TI y la CC de una persona comparten número (8 dic). No validar por tipo y número |
 
 ### 3.1 Costos de operación estimados
 
@@ -119,10 +119,10 @@ Detalle completo en `FASE1_INFORME_ESTADO.md`.
 | N1 | ~~Fechas y horas corridas 5 horas (TIMESTAMP sin zona leído como hora local)~~ **Corregido** en `db.js`; el esquema portable ya usa `TIMESTAMPTZ` |
 | N4 | La base de desarrollo no tiene aplicadas las 3 migraciones del 7 de diciembre (el esquema portable sí las incluye) |
 | A2 | El formulario de registro pide EPS, especialidad, sede y contacto de emergencia, pero no los guarda |
-| A3 | Keycloak sin MFA, sin política de contraseñas y sin bloqueo por intentos |
+| A3 | Keycloak sin MFA. **Parcial**: el realm de producción ya tiene política de contraseñas y bloqueo por intentos (8 dic) |
 | A4 | La contraseña inicial del empleado no es temporal |
 | A5 | Desactivar a un empleado no lo deshabilita en Keycloak |
-| A6 | ~~Búsqueda ambigua por número~~ **Descartado**: el documento es único por número (decisión del 9 dic); se corrigió el esquema |
+| A6 | ~~Búsqueda ambigua por número~~ **Descartado**: el documento es único por número (decisión del 8 dic); se corrigió el esquema |
 
 ---
 
@@ -157,7 +157,7 @@ Genera hoja A4, títulos con estilo, tablas con encabezado de color y el pie "Bo
 
 **Estado al 8 de diciembre (noche):** el recorrido con Docker ya se hizo en el segundo equipo; los resultados están en la **sección 8 de `FASE1_INFORME_ESTADO.md`**. Faltan tres pruebas que dependen de configuración (correo, migración de gamificación y chatbot) y subir a `Union` las correcciones, que siguen sin commit. Después: **Fase 2** de `PLAN_DESPLIEGUE_VPS.md`, empezando por el esquema portable (2.1.2).
 
-**Fase 2 en curso:** las correcciones de la Fase 1 ya están en `Union` (commits `48421b42` y `745d7d1f`). El esquema portable, el control de migraciones y `DATABASE_URL` están hechos y probados en PostgreSQL 17 limpio (avance en la sección 2.4 del plan). Documento único por número (decisión del 9 dic) aplicado al esquema. Siguiente: Keycloak en producción (2.1.3) y contenedores (2.1.5).
+**Fase 2 en curso:** las correcciones de la Fase 1 ya están en `Union` (commits `48421b42` y `745d7d1f`). El esquema portable, el control de migraciones y `DATABASE_URL` están hechos y probados en PostgreSQL 17 limpio (avance en la sección 2.4 del plan). Documento único por número (decisión del 8 dic) aplicado al esquema. Keycloak en producción (2.1.3) hecho y probado en local: carpeta `despliegue/` (PostgreSQL, Keycloak y Caddy; guía en `despliegue/README.md`). Siguiente: contenedores de la API, el frontend y el chatbot (2.1.5) y variables de producción (2.1.6).
 
 En el segundo equipo, el entorno local ya está listo: `keycloak/.env` con `KC_ADMIN_PASSWORD`, `backend/.env` con las variables `KEYCLOAK_*` y Calendar desactivado, y los usuarios de prueba en `backend/credentials/usuarios-prueba.env`. Si el contenedor se apaga: `docker compose up -d` en `keycloak/`.
 

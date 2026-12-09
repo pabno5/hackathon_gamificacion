@@ -1,0 +1,109 @@
+# Producción en el VPS (Oracle Cloud, ARM64). Uso, desde esta carpeta:
+#   cp .env.example .env   # y completar los valores
+#   docker compose up -d
+# Ver README.md. Los servicios de la API, el frontend y el chatbot se agregan
+# en la tarea 2.1.5 del plan de despliegue.
+
+name: cardenas
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    command: ["postgres", "-c", "timezone=UTC", "-c", "log_timezone=UTC"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Falta APP_DB_PASSWORD}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?Falta KC_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [interna]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.7
+    restart: unless-stopped
+    # Modo producción. --import-realm crea el realm Cardenas solo si no existe.
+    command: ["start", "--import-realm"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      # Dirección pública (detrás de Caddy, que termina el HTTPS).
+      KC_HOSTNAME: https://${DOMINIO:?Falta DOMINIO}/auth
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      # La API entra por la red interna (http://keycloak:8080/auth).
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # Consola de administración: solo por túnel SSH al puerto local.
+      KC_HOSTNAME_ADMIN: http://localhost:${KC_PUERTO_ADMIN:-8080}/auth
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USUARIO:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:?Falta KC_ADMIN_PASSWORD}
+      # Valores que se reemplazan en realm-cardenas.json al importarlo.
+      DOMINIO: ${DOMINIO}
+      KC_ADMIN_CLIENT_SECRET: ${KC_ADMIN_CLIENT_SECRET:?Falta KC_ADMIN_CLIENT_SECRET}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:?Falta SMTP_FROM}
+      SMTP_USER: ${SMTP_USER:?Falta SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?Falta SMTP_PASSWORD}
+    volumes:
+      - ./keycloak/realm-cardenas.json:/opt/keycloak/data/import/realm-cardenas.json:ro
+    ports:
+      # Solo en la interfaz local del VPS: se llega por túnel SSH.
+      - "127.0.0.1:${KC_PUERTO_ADMIN:-8080}:8080"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /auth/health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+    networks: [interna]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    environment:
+      DOMINIO: ${DOMINIO}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [interna]
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+
+networks:
+  interna:

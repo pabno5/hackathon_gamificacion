@@ -1,5 +1,5 @@
 -- El documento vuelve a ser único por NÚMERO, sin importar el tipo.
--- Decisión del equipo (2026-12-09): en Colombia un número de documento no se
+-- Decisión del equipo (2026-12-08): en Colombia un número de documento no se
 -- repite entre tipos; la TI y la CC de una persona comparten número. Revierte la
 -- parte de 2026-12-07_documento_unico_por_tipo.sql que permitía repetir el número
 -- con otro tipo (la auditoría de consultas de esa migración se conserva).

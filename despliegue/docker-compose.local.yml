@@ -1,0 +1,8 @@
+# Solo para probar en un equipo de desarrollo (no usar en el VPS):
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
+# Publica PostgreSQL en la interfaz local para correr migrate.js, create-admin.js
+# y una API desde el equipo.
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:${PG_PUERTO_LOCAL:-55433}:5432"

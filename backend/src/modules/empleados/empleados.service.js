@@ -48,6 +48,7 @@ class EmpleadosService {
       });
     } catch (e) {
       if (e.status === 409) throw new ConflictError('El correo ya está registrado en Keycloak');
+      if (e.politica) throw new ValidationError(e.message);
       throw new AppError(e.message, 400, 'AUTH_CREATE_FAILED');
     }
 

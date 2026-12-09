@@ -2,6 +2,9 @@
 // Variables: KEYCLOAK_URL, KEYCLOAK_REALM, KEYCLOAK_CLIENT_ID (client público del frontend),
 // KEYCLOAK_ADMIN_CLIENT_ID / KEYCLOAK_ADMIN_CLIENT_SECRET (client con service account y
 // roles manage-users + view-users de realm-management).
+// KEYCLOAK_ISSUER (opcional): emisor que se exige en los tokens. En producción la API
+// llama a Keycloak por la red interna (KEYCLOAK_URL=http://keycloak:8080/auth) pero los
+// tokens llevan la dirección pública (https://<dominio>/auth/realms/<realm>).
 const { createRemoteJWKSet, jwtVerify } = require('jose');
 
 const env = () => {
@@ -9,8 +12,13 @@ const env = () => {
   if (!KEYCLOAK_URL || !KEYCLOAK_REALM || !KEYCLOAK_CLIENT_ID) {
     throw new Error('Faltan KEYCLOAK_URL, KEYCLOAK_REALM o KEYCLOAK_CLIENT_ID en el entorno');
   }
-  const issuer = `${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}`;
-  return { issuer, oidc: `${issuer}/protocol/openid-connect`, admin: `${KEYCLOAK_URL}/admin/realms/${KEYCLOAK_REALM}`, clientId: KEYCLOAK_CLIENT_ID };
+  const base = `${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}`;
+  return {
+    issuer: process.env.KEYCLOAK_ISSUER || base,
+    oidc: `${base}/protocol/openid-connect`,
+    admin: `${KEYCLOAK_URL}/admin/realms/${KEYCLOAK_REALM}`,
+    clientId: KEYCLOAK_CLIENT_ID,
+  };
 };
 
 // POST a un endpoint OIDC (token, logout) del client del frontend
@@ -61,6 +69,14 @@ async function adminFetch(path, options = {}) {
   });
 }
 
+// Rechazos de la política de contraseñas del realm (passwordPolicy), en español.
+const POLITICA_CONTRASENA = {
+  invalidPasswordMinLengthMessage: 'La contraseña es demasiado corta (mínimo 8 caracteres)',
+  invalidPasswordNotUsernameMessage: 'La contraseña no puede ser igual al correo',
+  invalidPasswordNotEmailMessage: 'La contraseña no puede ser igual al correo',
+  invalidPasswordHistoryMessage: 'La contraseña no puede ser una de las usadas recientemente',
+};
+
 /** Crea un usuario habilitado con contraseña definitiva. Devuelve su id (sub). */
 async function crearUsuario({ email, password, nombres, apellidos }) {
   const res = await adminFetch('/users', {
@@ -76,7 +92,17 @@ async function crearUsuario({ email, password, nombres, apellidos }) {
     err.status = 409;
     throw err;
   }
-  if (!res.ok) throw new Error(`Keycloak no creó el usuario (${res.status}): ${await res.text()}`);
+  if (!res.ok) {
+    const cuerpo = await res.text();
+    const politica = POLITICA_CONTRASENA[(cuerpo.match(/"error":"(invalidPassword\w+)"/) || [])[1]];
+    if (politica) {
+      const err = new Error(politica);
+      err.status = 400;
+      err.politica = true;
+      throw err;
+    }
+    throw new Error(`Keycloak no creó el usuario (${res.status}): ${cuerpo}`);
+  }
   return res.headers.get('location').split('/').pop();
 }
 

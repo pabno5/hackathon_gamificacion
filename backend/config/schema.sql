@@ -44,7 +44,7 @@ CREATE TABLE personas (
     created_by       UUID,
     -- El número es único sin importar el tipo: en Colombia la TI y la CC de
     -- una persona comparten número, y no se repite entre personas (decisión
-    -- del equipo, 2026-12-09). La restricción también sirve de índice.
+    -- del equipo, 2026-12-08). La restricción también sirve de índice.
     CONSTRAINT personas_numero_documento_key UNIQUE (numero_documento)
 );
 CREATE INDEX idx_personas_correo ON personas(correo);

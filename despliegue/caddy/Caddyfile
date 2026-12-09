@@ -1,0 +1,30 @@
+# Proxy y HTTPS de producción. Caddy obtiene y renueva el certificado solo
+# (Let's Encrypt) para {$DOMINIO}. Con DOMINIO=localhost usa su CA local (pruebas).
+{$DOMINIO} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Keycloak. La consola de administración y el realm master NO se publican:
+	# se usan por túnel SSH al puerto local (ver despliegue/README.md).
+	# (Bloques handle anidados: Caddy evalúa handle antes que respond.)
+	handle /auth/* {
+		@kc_privado path /auth/admin /auth/admin/* /auth/realms/master /auth/realms/master/*
+		handle @kc_privado {
+			respond 404
+		}
+		handle {
+			reverse_proxy keycloak:8080
+		}
+	}
+
+	# API y frontend: se agregan con los contenedores de la tarea 2.1.5.
+	handle {
+		respond "Cárdenas Visión — en preparación" 200
+	}
+}

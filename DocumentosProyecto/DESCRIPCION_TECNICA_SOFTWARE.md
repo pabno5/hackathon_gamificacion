@@ -64,6 +64,7 @@ Estas funciones deben rehacerse sobre la estructura actual si se quieren conserv
 | `frontend/` | Sitio público y portal del personal (React + TypeScript + Vite) |
 | `chatbot/` | Servicio del asistente virtual (Python + FastAPI) |
 | `keycloak/` | Configuración de Keycloak para desarrollo |
+| `despliegue/` | Producción: `docker-compose.yml` con PostgreSQL, Keycloak y Caddy, el realm de producción, el script que crea las dos bases y la guía `README.md` |
 | `Documentos/` | Checklists de pruebas y documentos de requerimientos (versionados en el repositorio) |
 | `DocumentosProyecto/` | Documentación del proyecto |
 
@@ -225,7 +226,7 @@ Sin cambios en esta versión.
 |---|---|
 | `backend/config/schema.sql` | Esquema completo para PostgreSQL estándar: tablas, tipos, índices, disparadores y vistas. Ya incluye la agenda, el registro del actor en la auditoría y las migraciones de diciembre |
 | `backend/config/seed.sql` | Roles, sede, especialidades y las 16 funciones de gamificación activas |
-| `backend/config/migrations/2026-12-07_documento_unico_por_tipo.sql` | Auditoría de consultas; también hacía el documento único por tipo y número, regla que revierte la migración del 9 de diciembre |
+| `backend/config/migrations/2026-12-07_documento_unico_por_tipo.sql` | Auditoría de consultas; también hacía el documento único por tipo y número, regla que revierte la migración del 8 de diciembre |
 | `backend/config/migrations/2026-12-09_documento_unico_por_numero.sql` | El número de documento vuelve a ser único sin importar el tipo. Falla sin cambiar nada si encuentra un número repetido |
 | `backend/config/migrations/2026-12-07_gamificacion_sin_historias.sql` | Desactiva las funciones de historia clínica y borra su progreso |
 | `backend/config/migrations/2026-12-07_quitar_historias_clinicas.sql` | Elimina la tabla de historias clínicas. Exige un respaldo previo, que según el archivo se guarda fuera de git |
@@ -348,7 +349,7 @@ La API reenvía al chatbot la subida y eliminación de PDF, con el secreto inter
 | Variable de conexión | Hecho | `DATABASE_URL`; se acepta el nombre anterior `SUPABASE_DATABASE_URL` |
 | Actualización del panel de progreso | Hecho | Consulta periódica a la API cada 30 segundos; se retiró Supabase del frontend |
 | Fechas y horas | Hecho | Las columnas de fecha y hora se guardan en UTC sin zona; la API ya las lee como UTC. Requisito: el servidor PostgreSQL debe usar la zona UTC. El esquema nuevo usa columnas con zona (`TIMESTAMPTZ`) |
-| Keycloak en producción | Pendiente | Hoy se ejecuta en modo desarrollo (`start-dev`), sin HTTPS y con las URLs de `localhost` en el realm. Producción requiere modo `start`, HTTPS, URLs del dominio de la clínica y un secreto nuevo para `cardenas-admin` |
+| Keycloak en producción | Hecho (probado en local) | Carpeta `despliegue/`: modo `start`, publicado en `https://<dominio>/auth` detrás de Caddy (HTTPS automático), realm con las URLs del dominio, secreto nuevo de `cardenas-admin`, política de contraseñas y bloqueo por intentos. La consola de administración no se publica: se usa por túnel SSH. Falta probar el correo con el dominio real |
 
 ---
 
@@ -365,7 +366,7 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 | Control | Implementación |
 |---|---|
 | Transporte | HTTPS en el servidor (proxy inverso); cabeceras de seguridad con helmet |
-| Autenticación | Tokens de Keycloak verificados localmente en cada petición (firma, expiración, emisor y cliente); cuentas desactivadas bloqueadas en la API |
+| Autenticación | Tokens de Keycloak verificados localmente en cada petición (firma, expiración, emisor y cliente); cuentas desactivadas bloqueadas en la API. En producción: contraseñas de mínimo 8 caracteres y distintas del correo, y bloqueo temporal tras 5 intentos fallidos. Sin autenticación en dos pasos todavía |
 | Autorización | Middleware de roles en cada ruta; el rol se toma del registro de empleado, no del cliente |
 | Límites | 300 peticiones por 15 minutos por IP en la API; 10 intentos fallidos de ingreso, renovación o recuperación por 15 minutos |
 | Entrada de datos | Validación con zod en cada ruta; límite de 1 MB en el cuerpo de las peticiones |
@@ -388,6 +389,7 @@ Esta diferencia debe resolverse con la clínica (punto P6 de los requerimientos)
 | `DATABASE_URL` | Sí | Cadena de conexión a PostgreSQL (se acepta también el nombre anterior `SUPABASE_DATABASE_URL`). La base debe usar la zona UTC |
 | `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID` | Sí | Servidor de Keycloak, realm (`Cardenas`) y cliente del portal (`cardenas-app`) |
 | `KEYCLOAK_ADMIN_CLIENT_ID`, `KEYCLOAK_ADMIN_CLIENT_SECRET` | Sí | Cliente de administración (`cardenas-admin`) y su secreto |
+| `KEYCLOAK_ISSUER` | Solo en producción | Emisor público de los tokens (`https://<dominio>/auth/realms/Cardenas`) cuando `KEYCLOAK_URL` es la dirección interna (`http://keycloak:8080/auth`) |
 | `PORT` | No | Puerto (por defecto 3000) |
 | `NODE_ENV` | Recomendada | `production` en el servidor |
 | `CORS_ORIGINS` | Sí en producción | Orígenes del frontend, separados por coma |

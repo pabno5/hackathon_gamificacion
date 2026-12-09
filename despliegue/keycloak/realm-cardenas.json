@@ -1,0 +1,67 @@
+{
+  "realm": "Cardenas",
+  "enabled": true,
+  "displayName": "Cárdenas Visión",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "rememberMe": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "minimumQuickLoginWaitSeconds": 60,
+  "quickLoginCheckMilliSeconds": 1000,
+  "passwordPolicy": "length(8) and notUsername and notEmail",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["es"],
+  "defaultLocale": "es",
+  "smtpServer": {
+    "host": "${SMTP_HOST}",
+    "port": "${SMTP_PORT}",
+    "from": "${SMTP_FROM}",
+    "fromDisplayName": "Cárdenas Visión",
+    "starttls": "true",
+    "ssl": "false",
+    "auth": "true",
+    "user": "${SMTP_USER}",
+    "password": "${SMTP_PASSWORD}"
+  },
+  "clients": [
+    {
+      "clientId": "cardenas-app",
+      "name": "Portal Cárdenas Visión",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
+      "rootUrl": "https://${DOMINIO}",
+      "redirectUris": ["https://${DOMINIO}/*"],
+      "webOrigins": ["https://${DOMINIO}"]
+    },
+    {
+      "clientId": "cardenas-admin",
+      "name": "API — administración de usuarios",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${KC_ADMIN_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-cardenas-admin",
+      "enabled": true,
+      "serviceAccountClientId": "cardenas-admin",
+      "clientRoles": {
+        "realm-management": ["manage-users", "view-users"]
+      }
+    }
+  ]
+}

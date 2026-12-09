@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const PacientesService = require('./pacientes.service');
 
-// Regla del equipo (2026-12-09): el número de documento es único sin importar el
+// Regla del equipo (2026-12-08): el número de documento es único sin importar el
 // tipo. En Colombia la TI y la CC de una persona comparten número.
 function repoFalso(personas) {
   return {

@@ -42,7 +42,7 @@ Mensajes posibles:
 
 | Mensaje | Qué significa | Qué hacer |
 |---|---|---|
-| "Credenciales inválidas. Verifica tu correo y contraseña." | El correo o la contraseña no coinciden | Revise que no tenga mayúsculas activadas ni espacios; intente de nuevo |
+| "Credenciales inválidas. Verifica tu correo y contraseña." | El correo o la contraseña no coinciden. Después de 5 intentos fallidos seguidos, la cuenta se bloquea unos minutos y el mensaje aparece aunque la contraseña sea correcta | Revise que no tenga mayúsculas activadas ni espacios. Si ya falló varias veces, espere unos minutos antes de intentar de nuevo o use **¿Olvidaste tu contraseña?** |
 | "Tu usuario no está vinculado como empleado. Contacta al administrador." | Su cuenta existe, pero no está registrada como empleado | Comuníquese con el administrador |
 | "Tu cuenta está desactivada. Contacta al administrador para reactivarla." | El administrador desactivó su cuenta | Comuníquese con el administrador |
 | "Demasiados intentos de login. Espera unos minutos." | Hubo varios intentos fallidos seguidos | Espere unos minutos y vuelva a intentar |
@@ -248,7 +248,7 @@ El menú **Administración** tiene siete pestañas.
 
 ### 10.1 Empleados
 
-- **Crear empleado:** escriba tipo y número de documento, nombres, apellidos, correo, una contraseña inicial (mínimo 8 caracteres), el rol y, opcionalmente, el teléfono. Comunique la contraseña al empleado por un canal seguro. Por ahora el sistema no obliga a cambiarla en el primer ingreso; recomiéndele cambiarla con la opción **¿Olvidaste tu contraseña?**
+- **Crear empleado:** escriba tipo y número de documento, nombres, apellidos, correo, una contraseña inicial (mínimo 8 caracteres y distinta del correo), el rol y, opcionalmente, el teléfono. Comunique la contraseña al empleado por un canal seguro. Por ahora el sistema no obliga a cambiarla en el primer ingreso; recomiéndele cambiarla con la opción **¿Olvidaste tu contraseña?**
 - **Desactivar y reactivar:** un empleado desactivado no puede usar el portal. Usted no puede desactivar su propia cuenta.
 - **Reiniciar el recorrido:** vuelve a activar la guía de bienvenida para ese empleado.
 
