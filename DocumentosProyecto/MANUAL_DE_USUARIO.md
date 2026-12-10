@@ -34,7 +34,7 @@ Los pacientes **no** tienen cuenta ni acceden al portal. La página pública de 
 
 - El portal está disponible todos los días, a toda hora.
 - Algunas noches, hacia las **3:30 a. m.**, el servidor puede reiniciarse para instalar actualizaciones de seguridad. Durante unos minutos el portal no responde y luego vuelve solo.
-- Todos los días a las **3:00 a. m.** se hace una copia de seguridad de la información del portal: citas, pacientes, personal, configuración, usuarios y documentos del chatbot. Si hiciera falta recuperar información, el administrador debe pedirlo al equipo de desarrollo indicando la fecha.
+- Todos los días a las **3:00 a. m.** se hace una copia de seguridad de la información del portal: citas, pacientes, personal, configuración y usuarios. Si hiciera falta recuperar información, el administrador debe pedirlo al equipo de desarrollo indicando la fecha.
 
 ---
 
@@ -252,8 +252,6 @@ Los visitantes de la página pública pueden preguntar al asistente virtual, **C
 - Cada conexión puede hacer hasta **20 consultas por minuto**. Si supera el límite, el asistente le pide esperar un momento.
 - No agenda citas ni consulta datos de pacientes.
 
-> **Pendiente: integración con el modelo de lenguaje.** El asistente ya está publicado y tiene cargados los documentos de la clínica, pero todavía no está conectado al servicio que redacta las respuestas. Mientras se completa esa integración, Cardenitas responde a todas las preguntas con un mensaje de error que invita a reformular la pregunta o a comunicarse con la clínica.
-
 ### 9.1 Actualizar los documentos del chatbot (administrador)
 
 En el **Dashboard**, en la sección de documentos del chatbot:
@@ -261,7 +259,7 @@ En el **Dashboard**, en la sección de documentos del chatbot:
 - **Subir un PDF:** seleccione el archivo. Solo se aceptan PDF de hasta 15 MB. El sistema lo procesa y lo incorpora al asistente; el proceso puede tardar varios minutos.
 - **Eliminar un PDF:** use el botón de eliminar junto al documento. El sistema pide confirmación.
 
-Los cambios se aplican a las siguientes consultas. Mantenga los documentos actualizados: las respuestas del asistente solo serán tan buenas como los documentos cargados.
+Los cambios se aplican a las siguientes consultas. Mantenga los documentos actualizados: las respuestas del asistente solo serán tan buenas como los documentos cargados. Guarde una copia de cada PDF que suba: los documentos del chatbot no entran en la copia de seguridad diaria del portal.
 
 ---
 
@@ -333,8 +331,8 @@ En el sistema propio de la clínica. El portal ya no maneja historias clínicas.
 **El chatbot responde que no tiene información.**
 Esa pregunta no está en los documentos cargados. Pida al administrador que agregue el documento correspondiente.
 
-**El chatbot responde "Error al procesar la consulta" a todo.**
-Falta la integración con el modelo de lenguaje (sección 9). No es un problema de los documentos ni de la pregunta.
+**El chatbot responde "Error al procesar la consulta".**
+El asistente no pudo responder en ese momento. Intente de nuevo en unos minutos; si sigue pasando, avise al equipo de desarrollo.
 
 ---
 

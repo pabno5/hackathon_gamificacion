@@ -2,7 +2,7 @@
 
 **Grupo:** Boyacoding UX · **Cliente:** Cárdenas Visión
 **Versión:** 2 (borrador) · **Fecha de creación:** 8 de diciembre de 2026 · **Última actualización:** 9 de diciembre de 2026
-**Estado del código descrito:** rama `Union`, commit `79c2f5cb` (9 de diciembre de 2026). Parte de la integración de la rama `quitar-historia-clinica` (16 commits) sobre `Union`, hecha el 8 de diciembre de 2026. Incluye las correcciones del recorrido de pruebas del 8 de diciembre (registro de pacientes, panel de progreso, fechas y horas, mensaje de cuenta desactivada). También incluye los cambios del 9 de diciembre: contraseña inicial temporal, desactivación en Keycloak, mensajes del portal, aviso legal del chatbot, preparación y despliegue del servidor, datos mínimos del paciente y avisos por correo al paciente.
+**Estado del código descrito:** rama `Union`, commit `beed9547` (9 de diciembre de 2026). Parte de la integración de la rama `quitar-historia-clinica` (16 commits) sobre `Union`, hecha el 8 de diciembre de 2026. Incluye las correcciones del recorrido de pruebas del 8 de diciembre (registro de pacientes, panel de progreso, fechas y horas, mensaje de cuenta desactivada). También incluye los cambios del 9 de diciembre: contraseña inicial temporal, desactivación en Keycloak, mensajes del portal, aviso legal del chatbot, preparación y despliegue del servidor, datos mínimos del paciente, avisos por correo al paciente y paso del chatbot a Railway.
 
 **Propósito:** describir cómo está construido el software, qué hace cada parte, cómo se configura, cómo se despliega en el servidor con Keycloak y PostgreSQL y cómo se opera. Complementa el Documento Técnico (arquitectura y despliegue) y el Manual de Usuario.
 
@@ -18,7 +18,7 @@
 | Base de datos | PostgreSQL |
 | Autenticación | **Keycloak** (OpenID Connect). Reemplaza a Supabase Auth |
 | Historia clínica | **Eliminada.** La clínica la gestiona en su propio sistema |
-| Despliegue | En producción en `https://cardenasvision.duckdns.org`, en un VPS de Oracle Cloud administrado por el equipo, en la región Colombia Central (Bogotá): máquina Ampere (ARM) con Ubuntu 24.04. Plataforma, Keycloak, base de datos y chatbot en contenedores detrás de Caddy (HTTPS), en un solo dominio. Ver la sección 11.4, `despliegue/README.md` y `despliegue/SERVIDOR.md` |
+| Despliegue | En producción en `https://cardenasvision.duckdns.org`, en un VPS de Oracle Cloud administrado por el equipo, en la región Colombia Central (Bogotá): máquina Ampere (ARM) con Ubuntu 24.04. Plataforma, Keycloak y base de datos en contenedores detrás de Caddy (HTTPS), en un solo dominio. El chatbot corre aparte, en Railway. Ver la sección 11.4, `despliegue/README.md` y `despliegue/SERVIDOR.md` |
 
 ---
 
@@ -165,14 +165,14 @@ El asistente virtual **Cardenitas** responde en la página pública preguntas fr
 | Archivo principal | `chatbot/busqueda_pdf.py` (FastAPI) |
 | Documentos | PDF en `chatbot/documentos/`. Al subir uno, se extrae el texto, se divide en fragmentos y se resume cada fragmento con el modelo de lenguaje |
 | Búsqueda | Embeddings con `all-MiniLM-L6-v2` (sentence-transformers) e índice FAISS en memoria |
-| Respuesta | Modelo `llama-3.3-70b-versatile` en Groq. Alternativa local con Ollama (`LLM_PROVIDER=ollama`) |
+| Respuesta | En producción, modelo de lenguaje servido por Ollama en Railway (`LLM_PROVIDER=ollama`, `OLLAMA_URL`, `OLLAMA_MODEL`). Alternativa: Groq (`llama-3.3-70b-versatile`) con `GROQ_API_KEY` |
 | Almacenamiento | SQLite (`documentos.db`): caché de fragmentos y resúmenes |
 | Endpoints públicos | `POST /buscar` (consulta), `GET /` (estado) |
 | Endpoints de administración | `GET`, `POST` y `DELETE /admin/documentos`, con el encabezado `X-Internal-Secret`; solo los llama la API |
 | Protecciones | 20 consultas por minuto por conexión; preguntas de hasta 500 caracteres; PDF de hasta 15 MB. Debajo del cuadro de mensajes aparece siempre el aviso de que no reemplaza el criterio médico |
 | Documentos cargados en producción | *Organización Información Cárdenas Visión Boyacá* y *Protocolos Call Center Salud Oftalmología* |
 
-**Estado en producción (9 de diciembre de 2026): pendiente la integración con el modelo de lenguaje.** El servicio está desplegado y la búsqueda en los documentos funciona, pero la llave de Groq configurada en el servidor no es válida. Por eso, ante cualquier pregunta, Cardenitas responde con un mensaje de error genérico que invita a reformular o a contactar a la clínica. Se resuelve al configurar la llave (`GROQ_API_KEY`) y reiniciar el chatbot (sección 12.1).
+**Despliegue (9 de diciembre de 2026):** por costo y memoria del VPS, el chatbot corre como servicio aparte en Railway (`https://chatbot-production-8d0df295.up.railway.app`), con Ollama como modelo de lenguaje. El sitio público lo consulta directamente; la API lo llama para subir y borrar PDF con el secreto compartido `CHATBOT_INTERNAL_SECRET`, que debe ser idéntico en Railway y en el `.env` del VPS. Los PDF y su índice quedan en un volumen de Railway. Probado en producción: responde desde el sitio público en unos 2 segundos con la información de los documentos, y la API lista los documentos cargados.
 
 ---
 
@@ -330,13 +330,13 @@ Se eliminaron todas las rutas de `historias-clinicas`.
 
 ### 7.3 Integración de llamadas (n8n y agente de voz)
 
-`POST /api/v1/callcenter/citas` recibe la cita, autenticada con `X-API-Key`. Busca o crea al paciente y reutiliza las validaciones de la creación manual. Contrato completo: `DocumentosProyecto/INTEGRACION_CALLCENTER.md`. El agente de voz queda **pausado por el alcance del proyecto y presupuesto pendiente** (sección 12.2).
+`POST /api/v1/callcenter/citas` recibe la cita, autenticada con `X-API-Key`. Busca o crea al paciente y reutiliza las validaciones de la creación manual. Contrato completo: `DocumentosProyecto/INTEGRACION_CALLCENTER.md`. El agente de voz queda **pausado por el alcance del proyecto y presupuesto pendiente** (sección 12).
 
 ### 7.4 Chatbot
 
 La API reenvía al chatbot la subida y eliminación de PDF, con el secreto interno. El sitio público consulta `POST /buscar` directamente.
 
-**Pendiente:** la integración con el modelo de lenguaje (Groq) en producción (secciones 3.5 y 12.1).
+En producción el chatbot está en Railway: el sitio público llama a `CHATBOT_URL/buscar` y la API a `CHATBOT_URL/admin/documentos` (sección 3.5).
 
 ### 7.5 Notificaciones (WhatsApp y correo)
 
@@ -356,13 +356,13 @@ La API reenvía al chatbot la subida y eliminación de PDF, con el secreto inter
 
 Cada envío queda en los registros de la API, con el correo del paciente enmascarado.
 
-**WhatsApp:** pausado por el alcance del proyecto y presupuesto pendiente (sección 12.2).
+**WhatsApp:** pausado por el alcance del proyecto y presupuesto pendiente (sección 12).
 
 El correo de recuperación de contraseña lo sigue enviando Keycloak.
 
 ### 7.6 Sistema de historias clínicas de la clínica
 
-**Pausada por el alcance del proyecto y presupuesto pendiente** (sección 12.2). El commit que preparaba un proveedor de pacientes por documento no llegó a la versión final (sección 2.2).
+**Pausada por el alcance del proyecto y presupuesto pendiente** (sección 12). El commit que preparaba un proveedor de pacientes por documento no llegó a la versión final (sección 2.2).
 
 ---
 
@@ -382,7 +382,7 @@ El correo de recuperación de contraseña lo sigue enviando Keycloak.
 | Actualización del panel de progreso | Hecho | Consulta periódica a la API cada 30 segundos; se retiró Supabase del frontend |
 | Fechas y horas | Hecho | Las columnas de fecha y hora se guardan en UTC sin zona; la API ya las lee como UTC. Requisito: el servidor PostgreSQL debe usar la zona UTC. El esquema nuevo usa columnas con zona (`TIMESTAMPTZ`) |
 | Keycloak en producción | Hecho | Carpeta `despliegue/`: modo `start`, publicado en `https://cardenasvision.duckdns.org/auth` detrás de Caddy (HTTPS automático), realm con las URLs del dominio, secreto nuevo de `cardenas-admin`, política de contraseñas y bloqueo por intentos. La consola de administración no se publica: se usa por túnel SSH |
-| Contenedores y configuración de producción | Hecho | API, chatbot y frontend en contenedores, en un solo dominio. Pasan las 10 pruebas del recorrido. Desplegados en el VPS (sección 11.4) |
+| Contenedores y configuración de producción | Hecho | API y frontend en contenedores, en un solo dominio, desplegados en el VPS (sección 11.4). El chatbot corre en Railway (sección 3.5). Pasan las 10 pruebas del recorrido |
 | Copias de seguridad | Hecho | Copia diaria de las dos bases y de los PDF del chatbot, con 7 copias en el servidor. Restauración probada |
 | Servidor (VPS) | Hecho | Máquina de 1 OCPU y 6 GB (sección 11.4) preparada con `preparar-servidor.sh`. Pila desplegada en `https://cardenasvision.duckdns.org` con certificado válido, esquema y administrador inicial. Calendario de Google de la Sede Principal conectado y avisos por correo activos, probados de punta a punta |
 
@@ -446,7 +446,7 @@ La API sigue aceptando teléfono y correo como opcionales, por compatibilidad co
 
 **Frontend** (`frontend/.env`): `VITE_API_URL` y `VITE_CHATBOT_URL`. En producción se compila con `/api` y `/chatbot` (mismo dominio).
 
-**Producción** (`despliegue/.env`, no se versiona): dominio, contraseñas de las bases, administrador y secreto de Keycloak, SMTP, llave de Groq y secreto del chatbot. El `docker-compose` arma con ellas las variables de cada servicio. Ver `despliegue/.env.example`.
+**Producción** (`despliegue/.env`, no se versiona): dominio, contraseñas de las bases, administrador y secreto de Keycloak, SMTP, dirección del chatbot en Railway (`CHATBOT_URL`) y secreto compartido con él. El `docker-compose` arma con ellas las variables de cada servicio. Ver `despliegue/.env.example`.
 
 ### 11.2 Instalación (resumen)
 
@@ -469,11 +469,11 @@ La guía del backend para desarrollo está en `backend/README.md`.
 ### 11.3 Operación
 
 - **Pruebas:** 13 archivos con 69 pruebas unitarias en el backend, todas pasan (`npm test`). El 8 de diciembre se hizo un recorrido manual de punta a punta y el 9 de diciembre se probaron en producción la recuperación de contraseña, el calendario de Google y los avisos por correo.
-- **Un solo proceso** de la API y un solo proceso del chatbot. Los límites de peticiones se guardan en memoria.
+- **Un solo proceso** de la API y un solo proceso del chatbot (en Railway). Los límites de peticiones se guardan en memoria.
 - **Sincronización con Google** en el mismo proceso de la API, cada 15 minutos.
 - **Registros:** cada contenedor los guarda en el servidor con rotación (10 MB por archivo, 5 archivos). Se consultan con `docker compose logs`. No hay almacenamiento centralizado de registros.
 - **Estado del servicio:** `GET /api/v1/salud` informa si la plataforma y la base de datos responden.
-- **Copias de seguridad:** el equipo las opera en el VPS. Todos los días a las 3:00 a. m. (hora Colombia) se copian la base de la plataforma, la de Keycloak y los PDF del chatbot. Se conservan las últimas 7 copias.
+- **Copias de seguridad:** el equipo las opera en el VPS. Todos los días a las 3:00 a. m. (hora Colombia) se copian la base de la plataforma y la de Keycloak. Se conservan las últimas 7 copias. Los PDF del chatbot quedan en el volumen de Railway; el equipo guarda aparte los originales.
 - **Actualizaciones:** el sistema instala solo los parches de seguridad. Si alguno exige reiniciar, el servidor se reinicia a las 3:30 a. m. (hora Colombia) y la plataforma vuelve a arrancar sola; el corte dura pocos minutos.
 
 ### 11.4 Servidor de producción
@@ -487,20 +487,13 @@ La guía del backend para desarrollo está en `backend/README.md`.
 | Red | Red `cardenas-vcn` con subred pública e IPv4 pública. Entrada abierta: TCP 22 (SSH), TCP 80, TCP 443 y UDP 443 (HTTP/3). El firewall de Ubuntu repite esos puertos |
 | Acceso | SSH solo con llave (sin contraseña ni ingreso como `root`), bloqueo de IP tras 5 intentos fallidos (fail2ban). La consola de Keycloak no se publica: se usa por túnel SSH |
 | Dominio | `cardenasvision.duckdns.org` (subdominio gratuito de DuckDNS), actualizado cada 5 minutos; Caddy obtiene y renueva el certificado HTTPS de Let's Encrypt |
+| Chatbot | Servicio aparte en Railway, con Ollama y un volumen para los PDF (sección 3.5). Libera hasta 2 GB de memoria del VPS |
 
 **Capacidad:** las máquinas Ampere gratuitas suelen estar agotadas. El 9 de diciembre Oracle respondió *Out of capacity* durante unas dos horas, incluso pidiendo 1 OCPU y 6 GB. Por eso la cuenta se pasó a *Pay As You Go*. Para verificar la tarjeta, Oracle hace una retención temporal de unos 100 USD (unos 320.000 COP) que el banco libera después: la tarjeta necesita ese cupo y tener habilitadas las compras internacionales. No sirven tarjetas prepago ni de un solo uso, porque la tarjeta queda como medio de pago permanente de la cuenta.
 
 ---
 
-## 12. Pendientes y alcance pausado
-
-### 12.1 Pendiente
-
-| Tema | Estado | Qué falta |
-|---|---|---|
-| Integración del chatbot con el modelo de lenguaje | **Pendiente** | El servicio del chatbot está desplegado y encuentra en los documentos cargados los fragmentos que responden la pregunta, pero no tiene conexión con el modelo de lenguaje (Groq) que redacta la respuesta. Falta configurar en el servidor la llave del servicio (`GROQ_API_KEY`) y reiniciar el chatbot. Mientras tanto, Cardenitas responde con un mensaje de error genérico (sección 3.5) |
-
-### 12.2 Alcance pausado
+## 12. Alcance pausado
 
 Quedan **pausados por el alcance del proyecto y presupuesto pendiente**:
 
