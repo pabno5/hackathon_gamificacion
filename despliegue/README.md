@@ -12,7 +12,6 @@ Todo se publica en un solo dominio:
 |---|---|
 | `/` y las rutas de la aplicación | Frontend (archivos compilados, servidos por Caddy) |
 | `/api/...` | API |
-| `/chatbot/buscar` | Consulta pública del chatbot (la administración de documentos solo la usa la API por la red interna) |
 | `/auth/...` | Keycloak (sin la consola de administración ni el realm `master`) |
 
 | Servicio | Imagen | Qué hace |
@@ -20,8 +19,7 @@ Todo se publica en un solo dominio:
 | `postgres` | `postgres:17-alpine` | Una base para la API (`cardenas_app`) y otra para Keycloak (`keycloak`), cada una con su usuario. Zona horaria UTC |
 | `keycloak` | `keycloak:26.0.7` | Inicio de sesión en modo producción (`start`), publicado en `https://<dominio>/auth` |
 | `api` | `cardenas-api` (se construye: `api/Dockerfile`) | API Node en modo producción |
-| `chatbot` | `cardenas-chatbot` (se construye: `chatbot/Dockerfile`) | Chatbot con el modelo de embeddings incluido. Los PDF y su índice quedan en el volumen `chatbot_data` |
-| `respaldo` | `cardenas-respaldo` (se construye: `respaldo/Dockerfile`) | Copia diaria de las dos bases y de los PDF del chatbot, y copia externa cifrada |
+| `respaldo` | `cardenas-respaldo` (se construye: `respaldo/Dockerfile`) | Copia diaria de las dos bases y copia externa cifrada |
 | `caddy` | `cardenas-web` (se construye: `caddy/Dockerfile`) | Caddy con el frontend compilado: HTTPS automático (Let's Encrypt), cabeceras de seguridad y proxy |
 
 Las imágenes se construyen desde la raíz del repositorio (`.dockerignore` deja
@@ -53,8 +51,8 @@ fuera los `.env`, las credenciales y las dependencias locales).
 2. Con el subdominio ya apuntando a la IP del VPS y los puertos 80 y 443 abiertos:
 
    ```sh
-   docker compose up -d --build   # la primera construcción tarda (el chatbot, varios minutos)
-   docker compose ps              # postgres, keycloak, api y chatbot deben quedar "healthy"
+   docker compose up -d --build   # la primera construcción tarda unos minutos
+   docker compose ps              # postgres, keycloak, api y respaldo deben quedar "healthy"
    ```
 
 3. Crear el esquema y el primer administrador (una sola vez):
@@ -88,7 +86,6 @@ Cada copia queda en `respaldos/<fecha>/` con:
 |---|---|
 | `cardenas_app.dump`, `keycloak.dump` | Las dos bases (`pg_dump`) |
 | `globales.sql` | Roles de PostgreSQL |
-| `chatbot.tar.gz` | PDF del chatbot y su índice |
 | `SHA256SUMS` | Sumas para verificar que la copia no está dañada |
 
 Se conservan las últimas 7 copias locales (`RESPALDO_RETENER`). El contenedor
@@ -118,14 +115,13 @@ Copia manual: `docker compose run --rm respaldo respaldo.sh`.
 ### Restaurar
 
 ```sh
-docker compose stop api keycloak chatbot
+docker compose stop api keycloak
 docker compose run --rm respaldo restaurar.sh            # lista las copias
 docker compose run --rm respaldo restaurar.sh <fecha> --si
 docker compose up -d
 ```
 
-Verifica las sumas antes de tocar nada y reemplaza las dos bases y los PDF del
-chatbot. Para una copia externa, descifrarla antes en `respaldos/`:
+Verifica las sumas antes de tocar nada y reemplaza las dos bases. Para una copia externa, descifrarla antes en `respaldos/`:
 
 ```sh
 age -d -i cardenas-respaldo.key cardenas_<fecha>.tar.age | tar -xf - -C respaldos/
@@ -183,8 +179,7 @@ KEYCLOAK_ADMIN_CLIENT_SECRET=<el mismo valor de KC_ADMIN_CLIENT_SECRET>
 Con `DOMINIO=localhost` Caddy usa un certificado de su propia CA local
 (el navegador lo marca como no confiable; `curl -k` lo acepta). Para que Node
 lo acepte: `docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .`
-y `NODE_EXTRA_CA_CERTS=root.crt`. Con una llave de Groq falsa el chatbot
-arranca y busca en los PDF, pero no responde.
+y `NODE_EXTRA_CA_CERTS=root.crt`.
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
@@ -193,7 +188,13 @@ docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
 
 Si el puerto 8080 ya lo usa el Keycloak de desarrollo, poner `KC_PUERTO_ADMIN=8081`.
 
-## Comprobar la imagen del chatbot en ARM64
+## Chatbot
+
+En producción el chatbot corre en Railway (ver `SERVIDOR.md`, «Chatbot en
+Railway»); el VPS solo necesita `CHATBOT_URL` y `CHATBOT_INTERNAL_SECRET` en
+`.env`. `chatbot/Dockerfile` queda para construirlo en un contenedor propio.
+
+### Comprobar la imagen del chatbot en ARM64
 
 Oracle usa ARM64. Desde un equipo x86 se puede compilar en emulación (tarda
 30 minutos o más) y probar que arranca:

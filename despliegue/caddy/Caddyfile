@@ -16,16 +16,6 @@
 		reverse_proxy api:3000
 	}
 
-	# Chatbot: solo la consulta pública. La administración de documentos
-	# (/admin/documentos) la usa la API por la red interna, no se publica.
-	handle /chatbot/buscar {
-		uri strip_prefix /chatbot
-		reverse_proxy chatbot:8000
-	}
-	handle /chatbot/* {
-		respond 404
-	}
-
 	# Keycloak. La consola de administración y el realm master NO se publican:
 	# se usan por túnel SSH al puerto local (ver despliegue/README.md).
 	# (Bloques handle anidados: Caddy evalúa handle antes que respond.)

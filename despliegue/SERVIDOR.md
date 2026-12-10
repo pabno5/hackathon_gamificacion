@@ -168,7 +168,7 @@ valores que no son secretos se pueden poner con `nano .env`; los secretos, con
 `poner-secreto.sh`, que no los muestra en pantalla:
 
 ```sh
-bash servidor/poner-secreto.sh .env GROQ_API_KEY
+bash servidor/poner-secreto.sh .env CHATBOT_INTERNAL_SECRET   # el mismo valor que en Railway
 bash servidor/poner-secreto.sh .env SMTP_PASSWORD   # la contraseña de aplicación, sin espacios
 ```
 
@@ -179,7 +179,8 @@ Lo que falta completar:
 | `SMTP_FROM`, `SMTP_USER` | Correo de la cuenta de Google del proyecto |
 | `SMTP_PASSWORD` | Contraseña de aplicación de esa cuenta |
 | `AVISOS_CORREO`, `CLINICA_TELEFONO` | `true` para avisar por correo al paciente cuando su cita se agenda, cambia o se cancela (con el mismo SMTP); el teléfono de la clínica aparece en el correo (opcional) |
-| `GROQ_API_KEY` | Llave de Groq |
+| `CHATBOT_URL` | Dirección pública del chatbot en Railway, sin barra final (ya viene en `.env.example`) |
+| `CHATBOT_INTERNAL_SECRET` | Secreto compartido con el chatbot: **debe ser idéntico** a la variable del mismo nombre en Railway. `generar-env.sh` crea uno; cópielo a Railway o reemplácelo por el de Railway con `poner-secreto.sh` |
 | `RCLONE_DESTINO`, `RESPALDO_CLAVE_PUBLICA` | Paso 9 (se pueden dejar vacías por ahora) |
 | `RESPALDO_AVISO_URL` | Paso 10 (puede quedar vacía por ahora) |
 
@@ -226,22 +227,16 @@ Sin la llave, la aplicación funciona y la sincronización queda apagada.
 docker compose up -d --build
 ```
 
-En el VPS de 1 OCPU, la primera construcción tardó unos 6 minutos (el chatbot es
-la más pesada: imagen de 2,2 GB) y el chatbot funcionó en ARM64. Para correrla
-sin depender de la sesión SSH:
+El chatbot no corre en el VPS sino en Railway (ver «Chatbot en Railway» al final).
+Para correr la construcción sin depender de la sesión SSH:
 `nohup docker compose up -d --build > ~/compose-up.log 2>&1 &` y revisar
 `docker compose ps`.
-
-Si todavía no hay llave de Groq, ponga un valor provisional en `GROQ_API_KEY`
-(por ejemplo `pendiente`): todo arranca y el chatbot busca en los PDF, pero no
-responde con el modelo. Con la llave real: `bash servidor/poner-secreto.sh .env
-GROQ_API_KEY` y `docker compose up -d chatbot`.
 
 ```sh
 docker compose ps
 ```
 
-`postgres`, `keycloak`, `api`, `chatbot` y `respaldo` deben quedar *healthy* y
+`postgres`, `keycloak`, `api` y `respaldo` deben quedar *healthy* y
 `caddy` *running*. Abra `https://cardenas.duckdns.org`: Caddy obtiene el
 certificado en el primer acceso (puede tardar unos segundos). Si falla, revise
 `docker compose logs caddy`: casi siempre es el paso 3 o el 5.
@@ -328,7 +323,7 @@ prueba, para saber que la copia externa sirve:
    ```sh
    cd ~/hackathon_gamificacion/despliegue
    tar -xf ~/copia.tar -C respaldos/ && rm ~/copia.tar
-   docker compose stop api keycloak chatbot
+   docker compose stop api keycloak
    docker compose run --rm respaldo restaurar.sh <fecha> --si
    docker compose up -d
    ```
@@ -364,3 +359,29 @@ Healthchecks.io manda el correo.
 - Recorrido de pruebas por rol, desde celular y computador (tarea 3.7).
 - Comprobar las cabeceras de seguridad: `curl -sI https://cardenas.duckdns.org`.
 - Actualizar la aplicación: ver "Actualizar" en [README.md](README.md).
+
+## Chatbot en Railway
+
+Por costo y memoria del VPS, el chatbot corre como servicio aparte en Railway
+(`https://chatbot-production-8d0df295.up.railway.app`). El sitio público lo
+consulta directamente (`POST /buscar`) y la API lo llama para subir y borrar
+PDF (`/admin/documentos`, con la cabecera `X-Internal-Secret`).
+
+Variables del servicio en Railway:
+
+| Variable | Valor |
+|---|---|
+| `LLM_PROVIDER` | `ollama` (o `groq` con `GROQ_API_KEY`) |
+| `OLLAMA_URL`, `OLLAMA_MODEL` | Dirección interna del servicio de Ollama en Railway y modelo descargado |
+| `CHATBOT_INTERNAL_SECRET` | El mismo valor que en el `.env` del VPS |
+| `CHATBOT_CORS_ORIGINS` | `https://cardenasvision.duckdns.org` |
+| `CHATBOT_TRUST_PROXY` | `true` (el límite de consultas cuenta por visitante, no por el proxy de Railway) |
+| `CHATBOT_DOCS_FOLDER`, `CHATBOT_DB_PATH` | Rutas dentro de un volumen de Railway, para que los PDF subidos no se pierdan al redesplegar |
+
+Si cambia la dirección de Railway: actualizar `CHATBOT_URL` en `.env` y
+`docker compose up -d --build caddy api` (el frontend la lleva compilada).
+
+Las copias de seguridad del VPS ya no incluyen los PDF del chatbot: quedan en
+el volumen de Railway. Guarde aparte los PDF que se suban desde el portal.
+Las copias hechas antes de este cambio traen `chatbot.tar.gz`, que la
+restauración ignora.

@@ -2,7 +2,6 @@
 # Una copia de seguridad completa en /respaldos/<fecha>/:
 #   cardenas_app.dump, keycloak.dump  (pg_dump, formato custom)
 #   globales.sql                      (roles de PostgreSQL)
-#   chatbot.tar.gz                    (PDF del chatbot y su índice)
 #   SHA256SUMS
 # Conserva las últimas RESPALDO_RETENER copias locales. Si RCLONE_DESTINO está
 # definido, sube además una copia cifrada con age (RESPALDO_CLAVE_PUBLICA).
@@ -31,8 +30,8 @@ for db in cardenas_app keycloak; do
     pg_dump -Fc -d "$db" -f "$DIR.parcial/$db.dump"
 done
 pg_dumpall --globals-only > "$DIR.parcial/globales.sql"
-tar -C /datos/chatbot -czf "$DIR.parcial/chatbot.tar.gz" .
-(cd "$DIR.parcial" && sha256sum *.dump globales.sql chatbot.tar.gz > SHA256SUMS)
+# Los PDF del chatbot viven en Railway (volumen del servicio), no en este servidor.
+(cd "$DIR.parcial" && sha256sum *.dump globales.sql > SHA256SUMS)
 # Solo se da por buena si todo terminó: una copia a medias queda como .parcial.
 mv "$DIR.parcial" "$DIR"
 log "copia local lista: $DIR ($(du -sh "$DIR" | cut -f1))"

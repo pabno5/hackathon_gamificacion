@@ -1,7 +1,7 @@
 #!/bin/sh
 # Restaura una copia hecha por respaldo.sh. REEMPLAZA las bases actuales.
 #
-#   docker compose stop api keycloak chatbot
+#   docker compose stop api keycloak
 #   docker compose run --rm respaldo restaurar.sh <carpeta> [--si]
 #   docker compose up -d
 #
@@ -17,8 +17,8 @@ DIR="$1"; [ -d "$DIR" ] || DIR="/respaldos/$1"
 (cd "$DIR" && sha256sum -c SHA256SUMS) || { echo "La copia está dañada (SHA256SUMS no coincide). No se restaura."; exit 1; }
 
 if [ "${2:-}" != "--si" ]; then
-    echo "Esto BORRA las bases cardenas_app y keycloak y los PDF del chatbot, y los"
-    echo "reemplaza por la copia $DIR. Repetir con --si para confirmar."
+    echo "Esto BORRA las bases cardenas_app y keycloak y las reemplaza por la copia"
+    echo "$DIR. Repetir con --si para confirmar."
     exit 1
 fi
 
@@ -43,9 +43,11 @@ EOSQL
     pg_restore --exit-on-error -d "$db" "$DIR/$db.dump"
 done
 
-echo "Restaurando los documentos del chatbot..."
-find /datos/chatbot -mindepth 1 -delete
-tar -C /datos/chatbot -xzf "$DIR/chatbot.tar.gz"
+# Las copias anteriores al paso del chatbot a Railway traen chatbot.tar.gz: no
+# se restaura aquí. Si hiciera falta, sus PDF se suben de nuevo desde el portal.
+if [ -f "$DIR/chatbot.tar.gz" ]; then
+    echo "La copia incluye chatbot.tar.gz (PDF del chatbot anterior a Railway): no se restaura."
+fi
 
 echo "Restauración terminada desde $DIR. Iniciar los servicios: docker compose up -d"
 echo "Si el servidor es nuevo, las contraseñas de cardenas_app y keycloak deben ser las del .env."

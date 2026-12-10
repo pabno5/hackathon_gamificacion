@@ -1,8 +1,9 @@
 # Producción en el VPS (Oracle Cloud, ARM64). Uso, desde esta carpeta:
 #   cp .env.example .env   # y completar los valores
 #   docker compose up -d --build
-# Ver README.md. Las imágenes de la API, el chatbot y Caddy (con el frontend)
-# se construyen desde la raíz del repositorio.
+# Ver README.md. Las imágenes de la API y de Caddy (con el frontend) se
+# construyen desde la raíz del repositorio. El chatbot corre aparte, en Railway
+# (CHATBOT_URL en .env).
 
 name: cardenas
 
@@ -105,7 +106,9 @@ services:
       KEYCLOAK_CLIENT_ID: cardenas-app
       KEYCLOAK_ADMIN_CLIENT_ID: cardenas-admin
       KEYCLOAK_ADMIN_CLIENT_SECRET: ${KC_ADMIN_CLIENT_SECRET}
-      CHATBOT_URL: http://chatbot:8000
+      # Chatbot en Railway: la API lo llama para subir y borrar PDF, con el
+      # secreto compartido (el mismo valor debe estar en Railway).
+      CHATBOT_URL: ${CHATBOT_URL:?Falta CHATBOT_URL}
       CHATBOT_INTERNAL_SECRET: ${CHATBOT_INTERNAL_SECRET:?Falta CHATBOT_INTERNAL_SECRET}
       # Google Calendar: la llave de la cuenta de servicio va en
       # despliegue/credentials/google-calendar-credentials.json (no se versiona).
@@ -128,32 +131,13 @@ services:
           memory: 512M
     networks: [interna]
 
-  chatbot:
-    build:
-      context: ..
-      dockerfile: despliegue/chatbot/Dockerfile
-    image: cardenas-chatbot
-    restart: unless-stopped
-    environment:
-      LLM_PROVIDER: groq
-      GROQ_API_KEY: ${GROQ_API_KEY:?Falta GROQ_API_KEY}
-      CHATBOT_INTERNAL_SECRET: ${CHATBOT_INTERNAL_SECRET}
-      CHATBOT_CORS_ORIGINS: https://${DOMINIO}
-      # Detrás de Caddy: la IP real llega en X-Forwarded-For.
-      CHATBOT_TRUST_PROXY: "true"
-    volumes:
-      - chatbot_data:/app/data
-    deploy:
-      resources:
-        limits:
-          # Plan 0.1: hasta 2 GB. En reposo usa ~0,5 GB; sube al indexar PDF.
-          memory: 2G
-    networks: [interna]
-
   caddy:
     build:
       context: ..
       dockerfile: despliegue/caddy/Dockerfile
+      args:
+        # El sitio público consulta el chatbot de Railway directamente.
+        CHATBOT_PUBLIC_URL: ${CHATBOT_URL:?Falta CHATBOT_URL}
     image: cardenas-web
     restart: unless-stopped
     depends_on:
@@ -193,7 +177,6 @@ services:
       RESPALDO_AVISO_URL: ${RESPALDO_AVISO_URL:-}
     volumes:
       - ./respaldos:/respaldos
-      - chatbot_data:/datos/chatbot
       - ./credentials:/credentials:ro
     healthcheck:
       # Sano si la última copia tiene menos de 26 horas.
@@ -205,7 +188,6 @@ services:
 
 volumes:
   pgdata:
-  chatbot_data:
   caddy_data:
   caddy_config:
 
