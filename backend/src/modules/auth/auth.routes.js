@@ -1,6 +1,8 @@
 const express = require('express');
 const { requireAuth } = require('../../shared/middleware/auth.middleware');
 const { authRateLimit } = require('../../shared/middleware/rateLimit.middleware');
+const validate = require('../../shared/middleware/validate.middleware');
+const personaSchema = require('../pacientes/pacientes.schema');
 const AuthService = require('./auth.service');
 const AuthController = require('./auth.controller');
 
@@ -16,7 +18,7 @@ function createAuthRouter() {
   // Protegidas
   router.get('/profile', requireAuth, controller.profile);
   router.get('/uid', requireAuth, controller.uid);
-  router.post('/register', requireAuth, controller.register);
+  router.post('/register', requireAuth, validate(personaSchema.crear), controller.register);
   router.post('/tour-completado', requireAuth, controller.marcarTourCompletado);
 
   return router;

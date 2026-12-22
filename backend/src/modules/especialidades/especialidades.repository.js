@@ -20,7 +20,7 @@ class EspecialidadesRepository {
 
   async findByNombre(nombre) {
     const { rows } = await pool.query(
-      'SELECT * FROM especialidades WHERE nombre = $1 LIMIT 1', [nombre]
+      'SELECT * FROM especialidades WHERE lower(trim(nombre)) = lower(trim($1)) LIMIT 1', [nombre]
     );
     return rows[0] || null;
   }

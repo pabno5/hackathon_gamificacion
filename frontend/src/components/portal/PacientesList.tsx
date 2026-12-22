@@ -95,6 +95,8 @@ export default function PacientesList() {
                   <th className="px-6 py-4">Documento</th>
                   <th className="px-6 py-4">Teléfono</th>
                   <th className="px-6 py-4">Correo</th>
+                  <th className="px-6 py-4">EPS</th>
+                  <th className="px-6 py-4">Contacto de emergencia</th>
                 </tr>
               </thead>
               <tbody>
@@ -104,6 +106,11 @@ export default function PacientesList() {
                     <td className="px-6 py-4 text-gray-600">{p.tipo_documento} {p.numero_documento}</td>
                     <td className="px-6 py-4 text-gray-600">{p.telefono || "—"}</td>
                     <td className="px-6 py-4 text-gray-600">{p.correo || "—"}</td>
+                    <td className="px-6 py-4 text-gray-600">{p.eps || "—"}</td>
+                    <td className="px-6 py-4 text-gray-600">
+                      {p.contacto_emergencia || "—"}
+                      {p.telefono_emergencia && <span className="block text-xs text-gray-400">{p.telefono_emergencia}</span>}
+                    </td>
                   </tr>
                 ))}
               </tbody>

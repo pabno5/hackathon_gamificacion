@@ -111,14 +111,10 @@ function adaptCitaFromFrontend(data) {
 }
 
 export const citasAPI = {
-  create: async (data, file = null) => {
+  create: async (data) => {
     const payload = adaptCitaFromFrontend(data);
     // Default canal si no lo manda
     if (!payload.canal) payload.canal = 'presencial';
-    if (file) {
-      // Backend v1 no acepta multipart de momento; upload separado pendiente
-      console.warn('Adjunto de documentos pendiente en /api/v1/citas; se guarda sin archivo.');
-    }
     const res = await apiV1.post('/citas', payload);
     return { ...res, data: { ...res.data, data: adaptCitaToFrontend(res.data.data) } };
   },

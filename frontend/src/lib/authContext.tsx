@@ -17,6 +17,8 @@ type AuthState = {
   refresh: () => Promise<void>;
 };
 
+const PERFIL_KEY = "perfilEmpleado";
+
 const AuthContext = createContext<AuthState>({
   user: null,
   rol: null,
@@ -33,17 +35,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     try {
       if (!(await getToken())) {
+        sessionStorage.removeItem(PERFIL_KEY);
         setUser(null);
         setRol(null);
         return;
       }
       const { data } = await authAPI.profile();
       const perfil = (data?.data ?? null) as Perfil;
+      if (perfil) sessionStorage.setItem(PERFIL_KEY, JSON.stringify(perfil));
       setUser(perfil);
       setRol(perfil?.rol ?? null);
-    } catch {
-      setUser(null);
-      setRol(null);
+    } catch (err: any) {
+      // Sin respuesta (backend caído / sin red) con sesión vigente: se mantiene el
+      // último perfil conocido para que el portal muestre el error de cada vista en
+      // vez de mandar al login. Un 401/403 real sí cierra el acceso.
+      const cache = !err?.response ? sessionStorage.getItem(PERFIL_KEY) : null;
+      const perfil = cache ? (JSON.parse(cache) as Perfil) : null;
+      if (!cache) sessionStorage.removeItem(PERFIL_KEY);
+      setUser(perfil);
+      setRol(perfil?.rol ?? null);
     } finally {
       setLoading(false);
     }

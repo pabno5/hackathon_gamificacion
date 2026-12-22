@@ -6,6 +6,7 @@ import { logout } from "../../service/user.service";
 import { initProgressTracker, refreshProgress } from "../../lib/progressTracker";
 import { startTourIfFirstLogin } from "../../lib/tourManager";
 import { useAuth } from "../../lib/authContext";
+import { gamificacionAPI } from "../../service/api";
 import PortalNav from "./PortalNav";
 import logoImage from "../../assets/logo.png";
 
@@ -21,6 +22,9 @@ export default function PortalLayout() {
   const { user, rol, loading } = useAuth();
   const [progress, setProgress] = useState(0);
   const tourLanzado = useRef(false);
+  const tourTimer = useRef<ReturnType<typeof setTimeout>>();
+  const [pendientes, setPendientes] = useState<string[] | null>(null);
+  const [verPendientes, setVerPendientes] = useState(false);
 
   // Barra de progreso de gamificación (GAM-05) + badge al 100% (GAM-08)
   useEffect(() => {
@@ -47,10 +51,24 @@ export default function PortalLayout() {
       initProgressTracker((user?.correo as string) || "guest");
     } catch { /* noop */ }
     refreshProgress();
-    // Deja montar la vista antes de resaltar elementos (comportamiento del monolito)
-    const t = setTimeout(() => { startTourIfFirstLogin(); }, 600);
-    return () => clearTimeout(t);
+    // Deja montar la vista antes de resaltar elementos (comportamiento del monolito).
+    // Sin cleanup aquí: tras el login el perfil se recarga (loading/user cambian) y
+    // un cleanup cancelaba este timer con tourLanzado ya en true → el tour no salía.
+    tourTimer.current = setTimeout(() => { startTourIfFirstLogin(); }, 600);
   }, [loading, rol, user]);
+  useEffect(() => () => clearTimeout(tourTimer.current), []);
+
+  // Tooltip de la barra: misiones que faltan (se consulta al pasar el mouse)
+  const mostrarPendientes = async () => {
+    setVerPendientes(true);
+    try {
+      const { data } = await gamificacionAPI.miProgreso();
+      const detalle: { nombre: string; visitada: boolean }[] = data?.data?.detalle ?? [];
+      setPendientes(detalle.filter((d) => !d.visitada).map((d) => d.nombre));
+    } catch {
+      setPendientes(null);
+    }
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -68,7 +86,36 @@ export default function PortalLayout() {
             <PortalNav />
           </div>
           <div className="flex items-center gap-4">
-            <div className="hidden sm:flex items-center gap-2" title="Progreso de onboarding">
+            <div
+              className="hidden sm:flex items-center gap-2"
+              style={{ position: "relative" }}
+              aria-label="Progreso de onboarding"
+              tabIndex={0}
+              onMouseEnter={mostrarPendientes}
+              onMouseLeave={() => setVerPendientes(false)}
+              onFocus={mostrarPendientes}
+              onBlur={() => setVerPendientes(false)}
+            >
+              {verPendientes && (
+                <div
+                  role="tooltip"
+                  className="bg-white text-xs text-gray-700 rounded-xl shadow-lg border border-gray-100"
+                  style={{ position: "absolute", top: "calc(100% + 8px)", right: 0, width: 240, padding: 12, zIndex: 60 }}
+                >
+                  {pendientes === null ? (
+                    "Cargando…"
+                  ) : pendientes.length === 0 ? (
+                    "¡Completaste todas las misiones!"
+                  ) : (
+                    <>
+                      <p className="font-semibold mb-1">Te falta:</p>
+                      <ul style={{ listStyle: "disc", paddingLeft: 16 }}>
+                        {pendientes.map((n) => <li key={n}>{n}</li>)}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              )}
               <div className="w-32 bg-gray-100 rounded-full h-2 overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-[#01EDDF] to-[#03D4D9] transition-all duration-500"

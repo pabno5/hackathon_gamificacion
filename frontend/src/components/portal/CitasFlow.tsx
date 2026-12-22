@@ -57,11 +57,14 @@ export default function CitasFlow() {
     telefono_emergencia: "",
     direccion: "",
     correoPaciente: "",
-    sede: "",
     eps: "",
-    especialidad: "",
     acompanante: "",
   });
+  const [errores, setErrores] = useState<Record<string, string>>({});
+  const setCampo = (campo: keyof typeof citasFormData, valor: string) => {
+    setCitasFormData((f) => ({ ...f, [campo]: valor }));
+    setErrores((e) => ({ ...e, [campo]: "" }));
+  };
 
   const [formSectionsCompleted, setFormSectionsCompleted] = useState({
     basicInfo: false,
@@ -132,8 +135,50 @@ export default function CitasFlow() {
     }
   };
 
+  // Mismas reglas que el backend (pacientes.schema.js), con el mensaje junto al campo
+  const validarFormulario = () => {
+    const f = citasFormData;
+    const e: Record<string, string> = {};
+    const req = (campo: keyof typeof f, msg = "Este campo es obligatorio") => {
+      if (!f[campo].trim()) e[campo] = msg;
+    };
+    const telefono = (campo: "telefono" | "telefono_emergencia") => {
+      const v = f[campo].trim();
+      if (!v) e[campo] = "Este campo es obligatorio";
+      else if (!/^\d+$/.test(v)) e[campo] = "Sólo números";
+      else if (v.length < 7) e[campo] = "Mínimo 7 dígitos";
+      else if (v.length > 20) e[campo] = "Máximo 20 dígitos";
+    };
+    const largo = (campo: "nombres" | "apellidos", min: number, max: number) => {
+      const v = f[campo].trim();
+      if (!v) e[campo] = "Este campo es obligatorio";
+      else if (v.length < min) e[campo] = `Mínimo ${min} caracteres`;
+      else if (v.length > max) e[campo] = `Máximo ${max} caracteres`;
+    };
+    largo("nombres", 2, 100);
+    largo("apellidos", 2, 100);
+    req("tipo_documento", "Selecciona el tipo de documento");
+    const doc = f.numero_documento.trim();
+    if (!doc) e.numero_documento = "Este campo es obligatorio";
+    else if (doc.length < 5) e.numero_documento = "Mínimo 5 caracteres";
+    else if (doc.length > 30) e.numero_documento = "Máximo 30 caracteres";
+    const correo = f.correoPaciente.trim();
+    if (!correo) e.correoPaciente = "Este campo es obligatorio";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) e.correoPaciente = "Correo no válido";
+    telefono("telefono");
+    req("acompanante");
+    telefono("telefono_emergencia");
+    req("eps", "Selecciona la EPS");
+    setErrores(e);
+    return Object.keys(e).length === 0;
+  };
+
   const handleCitasSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validarFormulario()) {
+      toast.error("Revisa los campos marcados en rojo");
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -160,13 +205,16 @@ export default function CitasFlow() {
           const nuevoPaciente = await personasAPI.create({
             tipo_documento: citasFormData.tipo_documento,
             numero_documento: citasFormData.numero_documento.trim(),
-            nombres: citasFormData.nombres,
-            apellidos: citasFormData.apellidos,
-            fecha_nacimiento: citasFormData.fecha_nacimiento,
-            telefono: citasFormData.telefono,
-            telefono_emergencia: citasFormData.telefono_emergencia,
-            direccion: citasFormData.direccion,
-            correo: citasFormData.correoPaciente,
+            nombres: citasFormData.nombres.trim(),
+            apellidos: citasFormData.apellidos.trim(),
+            // El formulario no pide fecha ni dirección: vacías no se envían ("" no es fecha válida)
+            fecha_nacimiento: citasFormData.fecha_nacimiento || undefined,
+            telefono: citasFormData.telefono.trim(),
+            telefono_emergencia: citasFormData.telefono_emergencia.trim(),
+            direccion: citasFormData.direccion.trim() || undefined,
+            correo: citasFormData.correoPaciente.trim(),
+            eps: citasFormData.eps,
+            contacto_emergencia: citasFormData.acompanante.trim(),
           });
           if (nuevoPaciente.data.success && nuevoPaciente.data.data) {
             paciente = nuevoPaciente.data.data;
@@ -220,8 +268,7 @@ export default function CitasFlow() {
       setFormSectionsCompleted({ ...formSectionsCompleted, contactInfo: true });
     }
 
-    const serviceInfoComplete = citasFormData.sede && citasFormData.eps &&
-      citasFormData.especialidad && citasFormData.acompanante;
+    const serviceInfoComplete = citasFormData.eps && citasFormData.acompanante;
     if (serviceInfoComplete && !formSectionsCompleted.serviceInfo && formSectionsCompleted.contactInfo) {
       updateProgress(10, "Información del servicio completada");
       setFormSectionsCompleted({ ...formSectionsCompleted, serviceInfo: true });
@@ -385,7 +432,7 @@ export default function CitasFlow() {
             </div>
 
             {/* Form */}
-            <form onSubmit={handleCitasSubmit} className="bg-white rounded-3xl shadow-xl p-10" data-feature-id="R-03">
+            <form onSubmit={handleCitasSubmit} noValidate className="bg-white rounded-3xl shadow-xl p-10" data-feature-id="R-03">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Nombre del paciente */}
                 <div className="space-y-2">
@@ -396,9 +443,10 @@ export default function CitasFlow() {
                     placeholder="Ingresa el nombre"
                     className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl"
                     value={citasFormData.nombres}
-                    onChange={(e) => setCitasFormData({ ...citasFormData, nombres: e.target.value })}
-                    required
+                    onChange={(e) => setCampo("nombres", e.target.value)}
+                    aria-invalid={!!errores.nombres}
                   />
+                  {errores.nombres && <p className="text-sm text-red-600" role="alert">{errores.nombres}</p>}
                 </div>
 
                 {/* Apellidos del paciente */}
@@ -410,9 +458,10 @@ export default function CitasFlow() {
                     placeholder="Ingresa los apellidos"
                     className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl"
                     value={citasFormData.apellidos}
-                    onChange={(e) => setCitasFormData({ ...citasFormData, apellidos: e.target.value })}
-                    required
+                    onChange={(e) => setCampo("apellidos", e.target.value)}
+                    aria-invalid={!!errores.apellidos}
                   />
+                  {errores.apellidos && <p className="text-sm text-red-600" role="alert">{errores.apellidos}</p>}
                 </div>
 
                 {/* Tipo de documento */}
@@ -420,8 +469,7 @@ export default function CitasFlow() {
                   <Label htmlFor="tipoDocumento" className="text-gray-700">Tipo de documento*</Label>
                   <Select
                     value={citasFormData.tipo_documento}
-                    onValueChange={(value) => setCitasFormData({ ...citasFormData, tipo_documento: value })}
-                    required
+                    onValueChange={(value) => setCampo("tipo_documento", value)}
                   >
                     <SelectTrigger className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl">
                       <SelectValue placeholder="Selecciona el tipo de documento" />
@@ -434,6 +482,7 @@ export default function CitasFlow() {
                       <SelectItem value="NIT">NIT - Número de Identificación Tributaria</SelectItem>
                     </SelectContent>
                   </Select>
+                  {errores.tipo_documento && <p className="text-sm text-red-600" role="alert">{errores.tipo_documento}</p>}
                 </div>
 
                 {/* Número de documento */}
@@ -446,12 +495,11 @@ export default function CitasFlow() {
                     className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl"
                     value={citasFormData.numero_documento}
                     onChange={(e) => {
-                      setCitasFormData({ ...citasFormData, numero_documento: e.target.value });
+                      setCampo("numero_documento", e.target.value);
                       setDocDuplicado(null);
                     }}
                     onBlur={verificarDocumento}
                     aria-invalid={!!docDuplicado}
-                    required
                   />
                   {docDuplicado && (
                     <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -468,6 +516,7 @@ export default function CitasFlow() {
                       </Button>
                     </div>
                   )}
+                  {errores.numero_documento && <p className="text-sm text-red-600" role="alert">{errores.numero_documento}</p>}
                 </div>
 
                 {/* Correo electrónico */}
@@ -479,9 +528,10 @@ export default function CitasFlow() {
                     placeholder="ejemplo@correo.com"
                     className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl"
                     value={citasFormData.correoPaciente}
-                    onChange={(e) => setCitasFormData({ ...citasFormData, correoPaciente: e.target.value })}
-                    required
+                    onChange={(e) => setCampo("correoPaciente", e.target.value)}
+                    aria-invalid={!!errores.correoPaciente}
                   />
+                  {errores.correoPaciente && <p className="text-sm text-red-600" role="alert">{errores.correoPaciente}</p>}
                 </div>
 
                 {/* Teléfono de contacto */}
@@ -493,9 +543,10 @@ export default function CitasFlow() {
                     placeholder="Ingresa el teléfono"
                     className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl"
                     value={citasFormData.telefono}
-                    onChange={(e) => setCitasFormData({ ...citasFormData, telefono: e.target.value })}
-                    required
+                    onChange={(e) => setCampo("telefono", e.target.value)}
+                    aria-invalid={!!errores.telefono}
                   />
+                  {errores.telefono && <p className="text-sm text-red-600" role="alert">{errores.telefono}</p>}
                 </div>
 
                 {/* Contacto de emergencia: nombre + número juntos */}
@@ -507,9 +558,10 @@ export default function CitasFlow() {
                     placeholder="Nombre del familiar o acudiente"
                     className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl"
                     value={citasFormData.acompanante}
-                    onChange={(e) => setCitasFormData({ ...citasFormData, acompanante: e.target.value })}
-                    required
+                    onChange={(e) => setCampo("acompanante", e.target.value)}
+                    aria-invalid={!!errores.acompanante}
                   />
+                  {errores.acompanante && <p className="text-sm text-red-600" role="alert">{errores.acompanante}</p>}
                 </div>
 
                 <div className="space-y-2">
@@ -520,30 +572,10 @@ export default function CitasFlow() {
                     placeholder="Número del familiar o acudiente"
                     className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl"
                     value={citasFormData.telefono_emergencia}
-                    onChange={(e) => setCitasFormData({ ...citasFormData, telefono_emergencia: e.target.value })}
-                    required
-                    minLength={7}
+                    onChange={(e) => setCampo("telefono_emergencia", e.target.value)}
+                    aria-invalid={!!errores.telefono_emergencia}
                   />
-                </div>
-
-                {/* Selección de sede */}
-                <div className="space-y-2">
-                  <Label htmlFor="sede" className="text-gray-700">Selección de sede*</Label>
-                  <Select
-                    value={citasFormData.sede}
-                    onValueChange={(value) => setCitasFormData({ ...citasFormData, sede: value })}
-                    required
-                  >
-                    <SelectTrigger className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl">
-                      <SelectValue placeholder="Selecciona una sede" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="sede1">Sede Principal - Centro</SelectItem>
-                      <SelectItem value="sede2">Sede Norte</SelectItem>
-                      <SelectItem value="sede3">Sede Sur</SelectItem>
-                      <SelectItem value="sede4">Sede Occidente</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  {errores.telefono_emergencia && <p className="text-sm text-red-600" role="alert">{errores.telefono_emergencia}</p>}
                 </div>
 
                 {/* EPS / Aseguradora */}
@@ -551,43 +583,21 @@ export default function CitasFlow() {
                   <Label htmlFor="eps" className="text-gray-700">EPS / Aseguradora*</Label>
                   <Select
                     value={citasFormData.eps}
-                    onValueChange={(value) => setCitasFormData({ ...citasFormData, eps: value })}
-                    required
+                    onValueChange={(value) => setCampo("eps", value)}
                   >
                     <SelectTrigger className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl">
                       <SelectValue placeholder="Selecciona tu EPS" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="sura">SURA</SelectItem>
-                      <SelectItem value="sanitas">Sanitas</SelectItem>
-                      <SelectItem value="compensar">Compensar</SelectItem>
-                      <SelectItem value="salud-total">Salud Total</SelectItem>
-                      <SelectItem value="nueva-eps">Nueva EPS</SelectItem>
-                      <SelectItem value="particular">Particular</SelectItem>
+                      <SelectItem value="SURA">SURA</SelectItem>
+                      <SelectItem value="Sanitas">Sanitas</SelectItem>
+                      <SelectItem value="Compensar">Compensar</SelectItem>
+                      <SelectItem value="Salud Total">Salud Total</SelectItem>
+                      <SelectItem value="Nueva EPS">Nueva EPS</SelectItem>
+                      <SelectItem value="Particular">Particular</SelectItem>
                     </SelectContent>
                   </Select>
-                </div>
-
-                {/* Especialidad o servicio requerido */}
-                <div className="space-y-2">
-                  <Label htmlFor="especialidad" className="text-gray-700">Especialidad o servicio requerido*</Label>
-                  <Select
-                    value={citasFormData.especialidad}
-                    onValueChange={(value) => setCitasFormData({ ...citasFormData, especialidad: value })}
-                    required
-                  >
-                    <SelectTrigger className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl">
-                      <SelectValue placeholder="Selecciona una especialidad" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="oftalmologia">Oftalmología general</SelectItem>
-                      <SelectItem value="optometria">Optometría</SelectItem>
-                      <SelectItem value="cirugia-refractiva">Cirugía refractiva</SelectItem>
-                      <SelectItem value="cataratas">Cataratas</SelectItem>
-                      <SelectItem value="glaucoma">Glaucoma</SelectItem>
-                      <SelectItem value="retina">Retina y vítreo</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  {errores.eps && <p className="text-sm text-red-600" role="alert">{errores.eps}</p>}
                 </div>
 
               </div>

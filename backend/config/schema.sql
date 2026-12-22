@@ -22,6 +22,8 @@ CREATE TABLE personas (
     telefono_emergencia VARCHAR(20),
     correo           VARCHAR(150),
     direccion        VARCHAR(200),
+    eps              VARCHAR(100),
+    contacto_emergencia VARCHAR(150),
     created_at       TIMESTAMP DEFAULT NOW() NOT NULL,
     updated_at       TIMESTAMP DEFAULT NOW() NOT NULL,
     deleted_at       TIMESTAMP,

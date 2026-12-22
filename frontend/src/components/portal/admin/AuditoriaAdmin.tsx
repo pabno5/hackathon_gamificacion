@@ -1,12 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "../../ui/button";
 import { auditAPI } from "../../../service/api";
 import useFeatureVisit from "../../../lib/useFeatureVisit";
 
 /** Log de auditoría (ADM-07, A-06) — solo lectura, paginado + filtros. */
+const utc = (local: string) => new Date(local).toISOString().slice(0, 23);
+
+/** Campos que cambian entre datos anteriores y nuevos (o todos, en INSERT/DELETE). */
+function cambios(antes: any, despues: any) {
+  const claves = Array.from(new Set([...Object.keys(antes ?? {}), ...Object.keys(despues ?? {})]))
+    .filter((k) => !["created_at", "updated_at"].includes(k));
+  const txt = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v));
+  return claves
+    .map((k) => ({ campo: k, antes: txt(antes?.[k]), despues: txt(despues?.[k]) }))
+    .filter((c) => !antes || !despues || c.antes !== c.despues);
+}
 const LIMIT = 20;
-const TABLAS = ["", "personas", "citas", "historias_clinicas", "empleados"];
+const TABLAS = ["", "personas", "citas", "empleados"];
 const ACCIONES = ["", "INSERT", "UPDATE", "DELETE"];
 
 export default function AuditoriaAdmin() {
@@ -17,6 +28,9 @@ export default function AuditoriaAdmin() {
   const [page, setPage] = useState(1);
   const [tabla, setTabla] = useState("");
   const [accion, setAccion] = useState("");
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
+  const [abierto, setAbierto] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const cargar = useCallback(async () => {
@@ -26,6 +40,9 @@ export default function AuditoriaAdmin() {
         page, limit: LIMIT,
         tabla: tabla || undefined,
         accion: accion || undefined,
+        // Días locales → UTC (audit_log.created_at se guarda en UTC sin zona)
+        from: desde ? utc(`${desde}T00:00:00`) : undefined,
+        to: hasta ? utc(`${hasta}T23:59:59.999`) : undefined,
       });
       setRows(res.data?.data ?? []);
       setTotal(res.data?.meta?.total ?? 0);
@@ -34,7 +51,7 @@ export default function AuditoriaAdmin() {
     } finally {
       setLoading(false);
     }
-  }, [page, tabla, accion]);
+  }, [page, tabla, accion, desde, hasta]);
 
   useEffect(() => { cargar(); }, [cargar]);
 
@@ -68,6 +85,18 @@ export default function AuditoriaAdmin() {
         >
           {ACCIONES.map((a) => <option key={a} value={a}>{a || "Todas las acciones"}</option>)}
         </select>
+        <label className="flex items-center gap-2 text-sm text-gray-600">
+          Desde
+          <input type="date" aria-label="Desde" value={desde} max={hasta || undefined}
+            onChange={(e) => { setPage(1); setDesde(e.target.value); }}
+            className="px-3 py-2 border border-gray-200 rounded-full text-sm" />
+        </label>
+        <label className="flex items-center gap-2 text-sm text-gray-600">
+          Hasta
+          <input type="date" aria-label="Hasta" value={hasta} min={desde || undefined}
+            onChange={(e) => { setPage(1); setHasta(e.target.value); }}
+            className="px-3 py-2 border border-gray-200 rounded-full text-sm" />
+        </label>
       </div>
 
       {loading ? (
@@ -88,7 +117,13 @@ export default function AuditoriaAdmin() {
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id_audit} className="border-b border-gray-50 text-sm">
+                <Fragment key={r.id_audit}>
+                <tr
+                  className="border-b border-gray-50 text-sm cursor-pointer hover:bg-gray-50"
+                  onClick={() => setAbierto(abierto === r.id_audit ? null : r.id_audit)}
+                  aria-expanded={abierto === r.id_audit}
+                  title="Ver detalle"
+                >
                   <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{fmt(r.created_at)}</td>
                   <td className="px-4 py-3 text-gray-700">{r.tabla_afectada}</td>
                   <td className="px-4 py-3">
@@ -98,8 +133,33 @@ export default function AuditoriaAdmin() {
                     }`}>{r.accion}</span>
                   </td>
                   <td className="px-4 py-3 text-gray-500 font-mono text-xs">{r.id_registro?.slice(0, 8) ?? "—"}</td>
-                  <td className="px-4 py-3 text-gray-500 font-mono text-xs">{r.id_empleado ? r.id_empleado.slice(0, 8) : "sistema"}</td>
+                  <td className="px-4 py-3 text-gray-600">{r.empleado_nombre ?? (r.id_empleado ? r.id_empleado.slice(0, 8) : "sistema")}</td>
                 </tr>
+                {abierto === r.id_audit && (
+                  <tr className="bg-gray-50">
+                    <td colSpan={5} className="px-4 py-3">
+                      <table className="w-full text-xs" aria-label="Detalle del cambio">
+                        <thead>
+                          <tr className="text-left text-gray-500">
+                            <th className="py-1 pr-4">Campo</th>
+                            <th className="py-1 pr-4">Datos anteriores</th>
+                            <th className="py-1">Datos nuevos</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {cambios(r.datos_anteriores, r.datos_nuevos).map((c) => (
+                            <tr key={c.campo} className="border-t border-gray-100">
+                              <td className="py-1 pr-4 font-mono text-gray-600">{c.campo}</td>
+                              <td className="py-1 pr-4 text-red-700 break-all">{c.antes}</td>
+                              <td className="py-1 text-emerald-700 break-all">{c.despues}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>

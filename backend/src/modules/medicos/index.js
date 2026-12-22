@@ -29,6 +29,9 @@ function createMedicosModule() {
     if (!id_empleado) throw new ValidationError('id_empleado requerido');
     if (!numero_licencia) throw new ValidationError('numero_licencia requerido');
 
+    const rol = await repo.rolDeEmpleado(id_empleado);
+    if (!rol) throw new NotFoundError('Empleado');
+    if (rol !== 'medico') throw new ValidationError('El empleado no tiene rol médico');
     if (await repo.findByEmpleado(id_empleado)) {
       throw new ConflictError('Este empleado ya está registrado como médico');
     }

@@ -47,6 +47,9 @@ function errorHandler(err, req, res, _next) {
 
   // Errores de PostgreSQL causados por los datos de la petición
   if (err && typeof err.code === 'string' && PG_ERRORS[err.code] && err.severity) {
+    if (err.code === '23503' && /is not present in table/.test(err.detail || '')) {
+      return responder(res, 404, 'NOT_FOUND', 'El registro referenciado no existe');
+    }
     const [status, code, message] = PG_ERRORS[err.code];
     return responder(res, status, code, message);
   }

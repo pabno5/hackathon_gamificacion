@@ -42,6 +42,12 @@ test('duplicado de PostgreSQL (23505) → 409', () => {
   assert.strictEqual(res.statusCode, 409);
 });
 
+test('FK a un registro que no existe (23503 al crear) → 404; FK en uso (al borrar) → 409', () => {
+  const fk = (detail) => manejar(Object.assign(new Error('fk'), { code: '23503', severity: 'ERROR', detail }));
+  assert.strictEqual(fk('Key (id_paciente)=(0000) is not present in table "personas".').statusCode, 404);
+  assert.strictEqual(fk('Key (id_persona)=(0000) is still referenced from table "citas".').statusCode, 409);
+});
+
 test('JSON mal formado → 400', () => {
   const res = manejar(Object.assign(new SyntaxError('Unexpected token'), { type: 'entity.parse.failed' }));
   assert.strictEqual(res.statusCode, 400);

@@ -1,5 +1,5 @@
 const {
-  ValidationError, NotFoundError, ConflictError, ForbiddenError,
+  ValidationError, NotFoundError, ConflictError,
 } = require('../../shared/errors/AppError');
 const { parsePagination } = require('../../shared/utils/pagination');
 const PresencialStrategy = require('./citas.strategies/PresencialStrategy');
@@ -119,7 +119,7 @@ class CitasService {
     const existente = await this.repo.findById(id);
     if (!existente) throw new NotFoundError('Cita');
     if (existente.estado === 'cancelada') {
-      throw new ForbiddenError('La cita ya está cancelada');
+      throw new ConflictError('La cita ya está cancelada');
     }
     const cancelada = await this.repo.update(
       id,

@@ -1,6 +1,6 @@
 /**
  * Auth contra Keycloak (vía backend /api/v1/auth).
- *   - login(email, password)  -> true | 'notRegister' | undefined (credenciales inválidas)
+ *   - login(email, password)  -> true | 'notRegister' | 'disabled' | undefined (credenciales inválidas)
  *   - logout()                -> void
  *   - getToken()              -> access token vigente (lo renueva si está por expirar) o null
  * Cada cambio de sesión emite el evento `auth-change` en window (lo escucha authContext).
@@ -25,6 +25,7 @@ function saveTokens({ access_token, refresh_token }) {
 function clearTokens() {
   localStorage.removeItem('authToken');
   localStorage.removeItem('refreshToken');
+  sessionStorage.removeItem('perfilEmpleado');
 }
 
 const expira = (token) => JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000;
@@ -63,7 +64,7 @@ export async function login(email, password) {
   }
   const body = await res.json().catch(() => ({}));
   if (res.status === 401) return undefined;
-  if (res.status === 403) return 'notRegister';
+  if (res.status === 403) return /desactivad/i.test(body?.error?.message || '') ? 'disabled' : 'notRegister';
   if (!res.ok) throw new Error(body?.error?.message || 'No se pudo iniciar sesión');
 
   saveTokens(body.data.session);

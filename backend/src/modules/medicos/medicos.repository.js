@@ -44,6 +44,14 @@ class MedicosRepository {
     return rows[0] || null;
   }
 
+  async rolDeEmpleado(idEmpleado) {
+    const { rows } = await pool.query(
+      `SELECT r.nombre FROM empleados e JOIN roles r ON r.id_rol = e.id_rol
+        WHERE e.id_empleado = $1 LIMIT 1`, [idEmpleado]
+    );
+    return rows[0]?.nombre ?? null;
+  }
+
   async findByLicencia(licencia) {
     const { rows } = await pool.query(
       'SELECT * FROM medicos WHERE numero_licencia = $1 LIMIT 1', [licencia]

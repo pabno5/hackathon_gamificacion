@@ -66,14 +66,14 @@ export default function AdminDashboardPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Carga inicial del resumen (el acceso lo garantiza ProtectedRoute roles={["admin"]})
-  const cargar = useCallback(async () => {
+  const cargar = useCallback(async (silencioso = false) => {
     try {
-      setLoading(true);
+      if (!silencioso) setLoading(true);
       const { data } = await gamificacionAPI.resumen();
       // pg devuelve NUMERIC como texto ("85.7"): se convierte para comparar y promediar
       if (data?.success) setResumen(data.data.map((r: Resumen) => ({ ...r, porcentaje_completado: Number(r.porcentaje_completado ?? 0) })));
     } catch (e) {
-      toast.error("Error al cargar resumen");
+      if (!silencioso) toast.error("Error al cargar resumen");
     } finally {
       setLoading(false);
     }
@@ -91,10 +91,20 @@ export default function AdminDashboardPage() {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "gamificacion_progreso" },
-        () => { cargar(); }
+        () => { cargar(true); }
       )
       .subscribe();
     return () => { supabase.removeChannel(channel); };
+  }, [cargar]);
+
+  // Respaldo del Realtime: gamificacion_progreso tiene RLS y la anon key no recibe
+  // sus eventos, así que se refresca cada 15 s mientras la pestaña está visible.
+  // ponytail: polling; cambiar a Realtime con JWT de Supabase si se integra su auth.
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") cargar(true);
+    }, 15_000);
+    return () => clearInterval(id);
   }, [cargar]);
 
   const reiniciarTour = async (idEmpleado: string, nombre: string) => {

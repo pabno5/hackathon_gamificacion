@@ -76,8 +76,22 @@ export default function MedicosAdmin() {
       await medicosAPI.asignarEspecialidad(idMedico, idEsp);
       toast.success("Especialidad asignada");
       try { notifyClick("A-05"); } catch { /* noop */ }
+      setAsignEsp({ ...asignEsp, [idMedico]: "" });
+      cargar();
     } catch (err: any) {
       toast.error(err.response?.data?.message || "No se pudo asignar");
+    }
+  };
+
+  const quitar = async (tipo: "especialidad" | "sede", idMedico: string, id: string, nombre: string) => {
+    if (!window.confirm(`¿Quitar ${tipo === "sede" ? "la sede" : "la especialidad"} «${nombre}» de este médico?`)) return;
+    try {
+      if (tipo === "sede") await medicosAPI.removerSede(idMedico, id);
+      else await medicosAPI.removerEspecialidad(idMedico, id);
+      toast.success(tipo === "sede" ? "Sede quitada" : "Especialidad quitada");
+      cargar();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || "No se pudo quitar");
     }
   };
 
@@ -87,6 +101,8 @@ export default function MedicosAdmin() {
     try {
       await medicosAPI.asignarSede(idMedico, idSede);
       toast.success("Sede asignada");
+      setAsignSede({ ...asignSede, [idMedico]: "" });
+      cargar();
     } catch (err: any) {
       toast.error(err.response?.data?.message || "No se pudo asignar");
     }
@@ -134,6 +150,25 @@ export default function MedicosAdmin() {
                   <div className="font-medium text-gray-800">Dr(a). {m.nombres} {m.apellidos}</div>
                   <div className="text-xs text-gray-500">Licencia: {m.numero_licencia}</div>
                 </div>
+              </div>
+              <div className="flex flex-wrap gap-2 mb-3 text-xs">
+                {(m.especialidades ?? []).length === 0 && (m.sedes ?? []).length === 0 && (
+                  <span className="text-gray-400">Sin especialidades ni sedes asignadas</span>
+                )}
+                {(m.especialidades ?? []).map((e: any) => (
+                  <span key={e.id_especialidad} className="inline-flex items-center gap-1 rounded-full bg-[#03D4D9]/10 text-[#038996] px-3 py-1">
+                    {e.nombre}
+                    <button type="button" aria-label={`Quitar especialidad ${e.nombre}`} title="Quitar"
+                      className="ml-1 font-bold hover:text-red-600" onClick={() => quitar("especialidad", m.id_medico, e.id_especialidad, e.nombre)}>×</button>
+                  </span>
+                ))}
+                {(m.sedes ?? []).map((s: any) => (
+                  <span key={s.id_sede} className="inline-flex items-center gap-1 rounded-full bg-gray-100 text-gray-700 px-3 py-1">
+                    📍 {s.nombre}
+                    <button type="button" aria-label={`Quitar sede ${s.nombre}`} title="Quitar"
+                      className="ml-1 font-bold hover:text-red-600" onClick={() => quitar("sede", m.id_medico, s.id_sede, s.nombre)}>×</button>
+                  </span>
+                ))}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="flex gap-2">

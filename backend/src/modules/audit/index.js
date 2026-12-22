@@ -56,12 +56,15 @@ function createAuditModule() {
 
     params.push(limit, offset);
     const { rows } = await pool.query(
-      `SELECT id_audit, tabla_afectada, accion, id_registro,
-              datos_anteriores, datos_nuevos, id_empleado, created_at
-         FROM audit_log
-         ${whereSql}
-         ORDER BY created_at DESC
-         LIMIT $${params.length - 1} OFFSET $${params.length}`,
+      `SELECT a.id_audit, a.tabla_afectada, a.accion, a.id_registro,
+              a.datos_anteriores, a.datos_nuevos, a.id_empleado, a.created_at,
+              NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS empleado_nombre
+         FROM (SELECT * FROM audit_log ${whereSql}
+               ORDER BY created_at DESC
+               LIMIT $${params.length - 1} OFFSET $${params.length}) a
+         LEFT JOIN empleados e ON e.id_empleado = a.id_empleado
+         LEFT JOIN personas p ON p.id_persona = e.id_persona
+         ORDER BY a.created_at DESC`,
       params
     );
 

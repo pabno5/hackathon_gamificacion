@@ -16,7 +16,7 @@ export function Navbar({ onLoginClick, onAgendarClick }: NavbarProps) {
             <img 
               src={logoImage} 
               alt="Cárdenas Visión" 
-              className="h-16 w-auto"
+              className="h-12 sm:h-16 w-auto"
             />
           </div>
 
@@ -28,16 +28,16 @@ export function Navbar({ onLoginClick, onAgendarClick }: NavbarProps) {
           </div>
 
           {/* CTA Buttons */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4">
             <Button 
-              className="bg-[#03D4D9] hover:bg-[#01EDDF] text-white rounded-full px-6 transition-colors"
+              className="bg-[#03D4D9] hover:bg-[#01EDDF] text-white rounded-full px-3 sm:px-6 transition-colors"
               onClick={onAgendarClick}
             >
               Agendar cita
             </Button>
             <Button 
               variant="outline"
-              className="border-[#03D4D9] text-[#03D4D9] hover:bg-[#03D4D9] hover:text-white rounded-full px-6 transition-colors"
+              className="border-[#03D4D9] text-[#03D4D9] hover:bg-[#03D4D9] hover:text-white rounded-full px-3 sm:px-6 transition-colors"
               onClick={onLoginClick}
             >
               Iniciar sesión

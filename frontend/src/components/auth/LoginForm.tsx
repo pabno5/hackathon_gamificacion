@@ -39,6 +39,10 @@ export default function LoginForm() {
         navigate("/portal");
         return;
       }
+      if (auth === "disabled") {
+        toast.error("Tu cuenta está desactivada. Contacta al administrador.");
+        return;
+      }
       if (auth === "notRegister") {
         toast.error("Tu usuario no está vinculado como empleado. Contacta al administrador.");
         return;
@@ -53,7 +57,7 @@ export default function LoginForm() {
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!correo) {
+    if (!correo.trim()) {
       toast.error("Ingresa tu correo para enviarte el enlace.");
       return;
     }
@@ -121,7 +125,6 @@ export default function LoginForm() {
                   className="h-12 border-gray-200 focus:border-[#03D4D9] focus:ring-[#03D4D9] rounded-xl"
                   value={correo}
                   onChange={(e) => setCorreo(e.target.value)}
-                  required
                 />
               </div>
 

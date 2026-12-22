@@ -15,6 +15,7 @@
  */
 import { driver } from 'driver.js';
 import 'driver.js/dist/driver.css';
+import { toast } from 'sonner';
 import { refreshProgress } from './progressTracker';
 
 const API_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3000/api';
@@ -170,6 +171,7 @@ export async function startTour(): Promise<void> {
       // se marcan por uso real en cada vista/acción.
       onDestroyed: async () => {
         await marcarTourCompletado();
+        toast.success('✅ ¡Tour completado! Ya conoces las secciones de tu portal.');
         // Refresca por si el empleado ya usó algo mientras recorría el tour.
         refreshProgress();
         resolve();

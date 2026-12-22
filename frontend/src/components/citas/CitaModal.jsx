@@ -31,12 +31,9 @@ const CitaModal = ({ cita, medicos, sedes = [], onSave, onDelete, onClose }) => 
     motivo: '',
     estado: 'pendiente',
     observaciones: '',
-    tipo_documento: '',
   });
 
   const [errors, setErrors] = useState({});
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [filePreview, setFilePreview] = useState(null);
 
   // Turnos disponibles (BE-02): se cargan al elegir médico + fecha.
   // Si la API falla, `slotsError` degrada a un input de hora manual.
@@ -62,38 +59,13 @@ const CitaModal = ({ cita, medicos, sedes = [], onSave, onDelete, onClose }) => 
         fecha: dt ? localFecha(dt) : '',
         // Al editar, la hora original se conserva como opción aunque el slot
         // figure ocupado (lo ocupa esta misma cita).
-        hora: dt && cita.id_cita ? localHora(dt) : '',
+        // Cita nueva desde un hueco de Día/Semana: se precarga la hora del hueco
+        // (en Mes el hueco no trae hora: llega a medianoche).
+        hora: dt && (cita.id_cita || localHora(dt) !== '00:00') ? localHora(dt) : '',
         motivo: cita.motivo || '',
         estado: cita.estado || 'pendiente',
         observaciones: cita.observaciones || '',
-        tipo_documento: '',
       });
-      
-      // Si la cita tiene un documento asociado, mostrarlo
-      // Primero buscar en cita.documento, luego en cita.ubicacion
-      // Solo enlaces http(s): un valor "javascript:..." guardado en BD se
-      // ejecutaría al hacer clic en "Abrir documento".
-      const esEnlaceSeguro = (u) => /^https?:\/\//i.test(String(u || ''));
-      if (cita.documento && esEnlaceSeguro(cita.documento.enlace)) {
-        setFilePreview({
-          name: cita.documento.tipo_documento || 'Documento adjunto',
-          url: cita.documento.enlace,
-          existing: true,
-        });
-      } else if (esEnlaceSeguro(cita.ubicacion)) {
-        // Si no hay objeto documento pero hay ubicacion, usar ese campo
-        setFilePreview({
-          name: 'Documento adjunto',
-          url: cita.ubicacion,
-          existing: true,
-        });
-      } else {
-        setFilePreview(null);
-      }
-    } else {
-      // Limpiar archivo al crear nueva cita
-      setSelectedFile(null);
-      setFilePreview(null);
     }
   }, [cita]);
 
@@ -126,6 +98,12 @@ const CitaModal = ({ cita, medicos, sedes = [], onSave, onDelete, onClose }) => 
         const set = new Set(libres);
         if (horaOriginal) set.add(horaOriginal);
         setSlots(Array.from(set).sort());
+        // La hora precargada del hueco se conserva sólo si ese médico la tiene libre
+        setFormData((prev) => {
+          if (!prev.hora || set.has(prev.hora)) return prev;
+          toast.info(`El médico no tiene libre las ${prev.hora}; elige otro turno.`);
+          return { ...prev, hora: '' };
+        });
       } catch {
         if (vigente) setSlotsError(true); // degrada a hora manual
       } finally {
@@ -150,55 +128,6 @@ const CitaModal = ({ cita, medicos, sedes = [], onSave, onDelete, onClose }) => 
     }
   };
 
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    
-    if (file) {
-      // Validar tamaño (10MB)
-      const maxSize = 10 * 1024 * 1024; // 10MB en bytes
-      if (file.size > maxSize) {
-        toast.error('El archivo es demasiado grande. Tamaño máximo: 10MB');
-        e.target.value = '';
-        return;
-      }
-
-      // Validar tipo de archivo
-      const allowedTypes = [
-        'application/pdf',
-        'image/jpeg',
-        'image/jpg',
-        'image/png',
-        'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'application/vnd.ms-excel',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-      ];
-
-      if (!allowedTypes.includes(file.type)) {
-        toast.error('Tipo de archivo no permitido. Solo se permiten: PDF, imágenes (JPG, PNG) y documentos (DOC, DOCX, XLS, XLSX)');
-        e.target.value = '';
-        return;
-      }
-
-      setSelectedFile(file);
-      setFilePreview({
-        name: file.name,
-        size: file.size,
-        type: file.type,
-        existing: false,
-      });
-    }
-  };
-
-  const handleRemoveFile = () => {
-    setSelectedFile(null);
-    setFilePreview(null);
-    // Limpiar el input file
-    const fileInput = document.getElementById('documento');
-    if (fileInput) {
-      fileInput.value = '';
-    }
-  };
 
   const validate = () => {
     const newErrors = {};
@@ -238,14 +167,6 @@ const CitaModal = ({ cita, medicos, sedes = [], onSave, onDelete, onClose }) => 
       return;
     }
 
-    // Si hay archivo y no hay tipo de documento, usar el nombre del archivo
-    if (selectedFile && !formData.tipo_documento.trim()) {
-      setFormData(prev => ({
-        ...prev,
-        tipo_documento: 'Documento de cita'
-      }));
-    }
-
     // hora_fin = hora elegida + duración del slot (config de turnos)
     const [h, m] = formData.hora.split(':').map(Number);
     const finMin = h * 60 + m + duracionSlot;
@@ -260,8 +181,7 @@ const CitaModal = ({ cita, medicos, sedes = [], onSave, onDelete, onClose }) => 
       hora_fin,
     };
 
-    // Pasar datos y archivo al parent component
-    onSave(dataToSend, selectedFile);
+    onSave(dataToSend);
   };
 
   const handleDelete = () => {
@@ -455,6 +375,9 @@ const CitaModal = ({ cita, medicos, sedes = [], onSave, onDelete, onClose }) => 
                         ? 'Sin turnos disponibles ese día'
                         : 'Selecciona un turno'}
                 </option>
+                {formData.hora && !slots.includes(formData.hora) && (
+                  <option value={formData.hora}>{formData.hora}</option>
+                )}
                 {slots.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
@@ -510,85 +433,6 @@ const CitaModal = ({ cita, medicos, sedes = [], onSave, onDelete, onClose }) => 
               placeholder="Observaciones adicionales..."
               rows={4}
             />
-          </div>
-
-          {/* Sección de documento opcional */}
-          <div className="document-section">
-            <h4>📎 Documento Adjunto (Opcional)</h4>
-            
-            {!cita?.id_cita && (
-              <>
-                <div className="form-group">
-                  <label htmlFor="tipo_documento">Tipo de Documento</label>
-                  <input
-                    type="text"
-                    id="tipo_documento"
-                    name="tipo_documento"
-                    value={formData.tipo_documento}
-                    onChange={handleChange}
-                    placeholder="Ej: Examen de laboratorio, Radiografía, etc."
-                    maxLength={50}
-                  />
-                  <small className="form-hint">
-                    Describe el tipo de documento que estás adjuntando
-                  </small>
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="documento">Archivo</label>
-                  <input
-                    type="file"
-                    id="documento"
-                    name="documento"
-                    onChange={handleFileChange}
-                    accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
-                  />
-                  <small className="form-hint">
-                    Formatos permitidos: PDF, JPG, PNG, DOC, DOCX, XLS, XLSX (Máx. 10MB)
-                  </small>
-                </div>
-              </>
-            )}
-
-            {/* Vista previa del archivo */}
-            {filePreview && (
-              <div className="file-preview">
-                <div className="file-info">
-                  {filePreview.existing ? (
-                    <>
-                      <span className="file-icon">📄</span>
-                      <div className="file-details">
-                        <strong>{filePreview.name}</strong>
-                        <a 
-                          href={filePreview.url} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="file-link"
-                        >
-                          📥 Abrir Documento
-                        </a>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <span className="file-icon">📄</span>
-                      <div className="file-details">
-                        <strong>{filePreview.name}</strong>
-                        <small>{(filePreview.size / 1024).toFixed(2)} KB</small>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn-remove-file"
-                        onClick={handleRemoveFile}
-                        title="Eliminar archivo"
-                      >
-                        ✕
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
           </div>
 
           <div className="modal-actions">

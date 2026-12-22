@@ -99,7 +99,7 @@ const CitasCalendar = () => {
   };
 
   // Handler para guardar cita (con soporte para archivos)
-  const handleSaveCita = async (citaData, file = null) => {
+  const handleSaveCita = async (citaData) => {
     try {
       if (selectedCita?.id_cita) {
         // Elegir "Cancelada" en el selector de estado es cancelar la cita: se pide
@@ -116,13 +116,9 @@ const CitasCalendar = () => {
           loadCitas();
         }
       } else {
-        // Crear nueva (con soporte de archivo)
-        const response = await citasAPI.create(citaData, file);
+        const response = await citasAPI.create(citaData);
         if (response.data.success) {
-          const mensaje = file
-            ? 'Cita creada exitosamente con documento adjunto'
-            : 'Cita creada exitosamente';
-          alert(mensaje);
+          alert('Cita creada exitosamente');
 
           // Gamificación: agendar presencial (R-04) o callcenter (R-05)
           try {
