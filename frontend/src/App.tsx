@@ -1,35 +1,129 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route, useNavigate, Navigate } from 'react-router-dom';
+import { Navbar } from "./components/Navbar";
+import { HeroSlider } from "./components/HeroSlider";
+import { ServicesSection } from "./components/ServicesSection";
+import { EPSSection } from "./components/EPSSection";
+import { AppointmentChatSection } from "./components/AppointmentChatSection";
+import { ChatBot } from "./components/ChatBot";
+import { Footer } from "./components/Footer";
+import LoginForm from "./components/auth/LoginForm";
+import { Toaster } from "./components/ui/sonner";
+import CalendarioPage from "./pages/CalendarioPage";
+import AdminDashboardPage from "./pages/AdminDashboardPage";
+import ContrastToggle from "./components/ContrastToggle";
+import ProtectedRoute from "./components/ProtectedRoute";
+import PortalLayout from "./components/portal/PortalLayout";
+import PortalInicio from "./components/portal/PortalInicio";
+import CitasFlow from "./components/portal/CitasFlow";
+import PacientesList from "./components/portal/PacientesList";
+import GestionPage from "./components/portal/admin/GestionPage";
+import { AuthProvider, useAuth } from "./lib/authContext";
 
-function App() {
-  const [count, setCount] = useState(0)
-
+function HomePage() {
+  const navigate = useNavigate();
+  
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
-  )
+    <div className="min-h-screen">
+      {/* Contrast toggle only on the main home page */}
+      <ContrastToggle />
+      <Navbar 
+        onLoginClick={() => navigate("/login")}
+        onAgendarClick={() => document.getElementById("agendar")?.scrollIntoView({ behavior: "smooth" })}
+      />
+      <HeroSlider />
+      <ServicesSection />
+      <EPSSection />
+      <AppointmentChatSection />
+      <ChatBot />
+      <Footer />
+    </div>
+  );
 }
 
-export default App
+// BOT-01: el chatbot es SOLO para la landing pública, no en el portal de empleados.
+function LoginPageWrapper() {
+  return <LoginForm />;
+}
+
+// Home del portal: panel de inicio para todos los roles (feature R-01/M-01/A-01
+// del tour = "visitar panel de inicio").
+function PortalIndexRedirect() {
+  const { rol, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-gray-500">Verificando acceso…</div>
+      </div>
+    );
+  }
+  if (rol) return <Navigate to="/portal/inicio" replace />;
+  return <Navigate to="/login" replace />;
+}
+
+export default function App() {
+  return (
+    <Router>
+      <AuthProvider>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<LoginPageWrapper />} />
+
+        {/* Portal de empleados: shell + rutas por rol */}
+        <Route
+          path="/portal"
+          element={
+            <ProtectedRoute>
+              <PortalLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<PortalIndexRedirect />} />
+          <Route path="inicio" element={<PortalInicio />} />
+          <Route
+            path="dashboard"
+            element={
+              <ProtectedRoute roles={["admin"]}>
+                <AdminDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="agenda" element={<CalendarioPage />} />
+          <Route
+            path="citas"
+            element={
+              <ProtectedRoute roles={["recepcionista", "admin", "medico"]}>
+                <CitasFlow />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="pacientes"
+            element={
+              <ProtectedRoute roles={["recepcionista", "admin"]}>
+                <PacientesList />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="admin"
+            element={
+              <ProtectedRoute roles={["admin"]}>
+                <GestionPage />
+              </ProtectedRoute>
+            }
+          />
+          {/* Rutas del portal que ya no existen (p. ej. /portal/historias) */}
+          <Route path="*" element={<Navigate to="/portal/inicio" replace />} />
+        </Route>
+
+        {/* Compat: rutas viejas redirigen a las nuevas */}
+        <Route path="/admin" element={<Navigate to="/portal/dashboard" replace />} />
+        <Route path="/calendario" element={<Navigate to="/portal/agenda" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <Toaster />
+      </AuthProvider>
+    </Router>
+  );
+}

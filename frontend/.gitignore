@@ -1,18 +1,31 @@
+# Dependencias
+node_modules/
+.pnp
+.pnp.js
+
+# Testing
+/coverage
+
+# Producción
+/build
+/dist
+*.local
+
+# Variables de entorno
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
 # Logs
-logs
-*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
-
-# Editor directories and files
+# Editor directories y archivos
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -22,3 +35,31 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Archivos temporales
+*.tmp
+*.temp
+.cache/
+.temp/
+
+# Vite
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+
+# TypeScript
+*.tsbuildinfo
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Firebase
+.firebase/
+.firebaserc
+firebase-debug.log
+
+# Misc
+*.log
+.eslintcache
+

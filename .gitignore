@@ -1,58 +1,47 @@
 # Dependencias
 node_modules/
-npm-debug.log
-yarn-debug.log
-yarn-error.log
 
 # Variables de entorno
 .env
 .env.local
 .env.*.local
-.env.development
-.env.test
-.env.production
 
-# Archivos del sistema operativo
-.DS_Store
-Thumbs.db
+# Credenciales
+**/credentials/
+**/*-credentials.json
 
-# Archivos de IDE/editores
-.idea/
-.vscode/
-*.swp
+# Python (chatbot)
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+# Nota: chatbot/documentos.db SÍ se versiona a propósito (cache de indexación
+# para no re-consumir la API de Groq en cada despliegue — ver IMPLEMENTATION_PLAN).
 
-*.swo
-*.swn
-*.bak
-
-# Archivos de compilación/build
+# Build
 dist/
 build/
-*.log
-
-# Archivos de cobertura
-coverage/
-
-# Archivos temporales
-*.tmp
-*.temp
-.cache/
-
-# Supabase
-.supabase/
 
 # Logs
-logs/
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
+logs/
 
-# TypeScript
-*.tsbuildinfo
-next-env.d.ts
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
 
-# Otros
-.next/
-out/
-.vercel/
+# IDEs
+.vscode/
+.idea/
+*.swp
+
+# Claude / notas locales
+.claude/
+.agents/
+obsidian/
+skills-lock.json
+
+# Respaldos con datos clínicos
+Documentos/respaldo_*.csv
